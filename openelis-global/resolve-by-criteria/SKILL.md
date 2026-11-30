@@ -363,6 +363,10 @@ continue with the next issue.
    `gh api repos/DIGI-UW/OpenELIS-Global-2/branches/develop/protection`
    (today: `01 Checkpoint - Backend`, `02 Checkpoint - Frontend`,
    `03 Checkpoint - E2E`), and match it against `statusCheckRollup`.
+   For app code that includes the `E2E / Tests` run when its E2E Context
+   says "E2E required": wait for it however long the runner queue is, and
+   never offer to merge before it finishes (2026-11-30, #5202: E2E queued
+   5 h, the offer to merge early got "thats not allowed").
    A required check red from an external outage (read the failing job's
    log first: a vendor download page, a registry 5xx) is still red: rerun
    once, and if the outage outlasts about two hours put a general fallback

@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-11-30 retro of f7fd60a6, dbe887ad, 2ebcd288 (tails, reviewed through 2026-11-30T18:40Z, all three still running) and 6b1d199f (dev updates)
+- resolve-issue §5 CI triage: compare a red infrastructure-looking job across PRs and check releases (backports included) before a rerun (both sessions reran the Cypress crash first); a job red on every PR gets a search for a fix in flight (the user's open PRs, other sessions' logs) before a new fix, and "release X lacks the fix" only from a full search. f7fd60a6 read 20 of 26 compare commits, concluded Cypress 15.21.2 lacked the Chrome 158 fix, built a Chrome 157 pin and asked the user for a temporary branch; dbe887ad had bumped to 15.21.2 in #5203 at 16:36Z. Also notes that `E2E / Tests` installs from the PR's lockfile, so a dependency bump works from the PR.
+- review-all-prs §2b wait-ci: points the "red on every PR" case at that rule.
+- resolve-by-criteria §3e item 2: wait for `E2E / Tests` however long the queue and never offer an early merge (2ebcd288, #5202: "thats not allowed"); the memory said the rule lived there, but the skill did not have it.
+- Memory: new project_cypress_chrome158_crash (cause, 15.21.2 fix in #5203, lockfile vs workflow), linked from hub_ci.
+- No change from 6b1d199f (dev updates, no correction) or from the connector questions in dbe887ad. Permission log empty.
+
 ## 2026-11-30 retro of 007df519, a260996b, cfaca7fb, 998691a9 (headless review-pr rounds r3 to r6 of #5202) and the permission log
 - review-pr §1 re-review: confirm an inversion's restore with `git show <head>:<file> | cmp - <file>`. Two rounds (r3, r6) checked it with `git diff --no-index <(git show ...)`, which failed with "fatal: cannot hash /dev/fd/12" and needed a second call.
 - review-all-prs §5c: run spotless inside the fix clone (`mvn -o -q -f <clone>/pom.xml ...spotless-maven-plugin:apply -DspotlessFiles=...`, verified offline in about 10 s on the 3079 clone). All four permission prompts in the log (f7fd60a6, #3923 and #3079) came from copying files into an iso copy, formatting there and copying them back with variable `cp` targets.

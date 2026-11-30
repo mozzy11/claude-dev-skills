@@ -324,7 +324,9 @@ reason, and the final message names that count.
   running on the current head, which only adds a merge of develop"); only
   the merge waits for green, and `prs.py merge` still enforces that. A
   check that is red because of the PR blocks the approval; a red job you
-  traced to infrastructure gets one rerun and a note in the body. (User,
+  traced to infrastructure gets one rerun and a note in the body; when the
+  same job is red on every PR, follow resolve-issue §5's develop-wide rule
+  (look for a fix in flight first) before writing one. (User,
   2026-11-25, after two hours of recorded but unposted reviews: "please
   review all PRs including #5083"; #5083 had been walked and recorded
   clean, but nothing showed on GitHub while E2E waited in the queue.)

@@ -906,6 +906,22 @@ mock agreed with you. Fix the code, then fix the test.
     is a workflow change in its own PR, merged to develop first, because
     `E2E / Tests` is a `workflow_run` that reads develop's file; then update
     the feature branch (2026-10-19, #4764).
+  - A red job that looks like runner infrastructure: before a rerun,
+    compare that job on other PRs' recent runs and check the tool's
+    releases, backports on the previous major included; a rerun of a
+    deterministic break only spends hours of queue (dbe887ad and f7fd60a6
+    both reran the Cypress crash first, 2026-11-30).
+  - The same job red on every PR (a runner image or browser update):
+    before building a fix, look for one in flight in the user's open PRs
+    (`gh pr list --author @me`, then their diffs) and other sessions' run
+    logs. Decide "release X lacks the fix" only from a full search (grep the
+    whole compare or changelog), never a `head`-truncated list. `E2E / Tests`
+    takes its workflow YAML from develop but checks out the PR head and runs
+    `npm ci` on its lockfile, so a dependency bump works from the PR that
+    carries it. (2026-11-30: Chrome 158 broke Cypress 15.21.1; dbe887ad
+    bumped to 15.21.2 in #5203 at 16:36Z, while f7fd60a6 read 20 of 26
+    compare commits, called the fix 16.3-only, built a Chrome pin and asked
+    the user for a branch.)
 - Distinguish *caused by this change* from pre-existing/transient; fix the
   former, document the latter. Never mark ready while a relevant check fails.
 
