@@ -467,7 +467,12 @@ rebasing it; say so in the fix summary.
   #3922). For a repository other than OpenELIS-Global-2, share its local
   checkout the same way, or clone it blob:none if there is none.
 - Commit as mozzy11 with a conventional message and no AI trailer. Format
-  what you touched (cold `mvn spotless:apply`, `npm run format`).
+  what you touched inside the clone itself: `mvn -o -q -f <clone>/pom.xml
+  com.diffplug.spotless:spotless-maven-plugin:apply
+  '-DspotlessFiles=.*/(NameA|NameB)\.java'` (offline, about 10 s, works on
+  the submodule-less clone), and `npm run format` for the frontend. Copying
+  files into an iso copy, formatting there and copying them back raised four
+  permission prompts on 2026-11-30 (#3923, #3079).
 - Test from the main checkout as review-pr §3 says (`git fetch upstream
   pull/<n>/head:pr-<n>` after the push, `iso-suite.sh` for backend runs),
   never from the clone: its submodules are empty.

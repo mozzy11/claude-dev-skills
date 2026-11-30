@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-11-30 retro of 007df519, a260996b, cfaca7fb, 998691a9 (headless review-pr rounds r3 to r6 of #5202) and the permission log
+- review-pr §1 re-review: confirm an inversion's restore with `git show <head>:<file> | cmp - <file>`. Two rounds (r3, r6) checked it with `git diff --no-index <(git show ...)`, which failed with "fatal: cannot hash /dev/fd/12" and needed a second call.
+- review-all-prs §5c: run spotless inside the fix clone (`mvn -o -q -f <clone>/pom.xml ...spotless-maven-plugin:apply -DspotlessFiles=...`, verified offline in about 10 s on the 3079 clone). All four permission prompts in the log (f7fd60a6, #3923 and #3079) came from copying files into an iso copy, formatting there and copying them back with variable `cp` targets.
+- The reviews were not corrected: each round found real bugs (r3 Remove Sample audit row, r4 three walk-found bugs, r5 collection date wiped on multi-test tubes) and r6 approved; no rule change. The oe-sql repeats were state reads after UI steps, not failures. Permission log cleared.
+
 ## 2026-11-30 (session f7fd60a6, review-all-prs run 20261130-041750)
 
 - review-all-prs §2a step 4, §5a, waiting-on-author row, decision table: small PRs (bug fix, typo, refactor, test, minor improvement) are finished by me on the first review: fix every finding on the branch, resolve threads, approve in the same run, merge next run on green; change requests only for big features; old change requests on small PRs are converted the same way. Evidence: user, "only make request change for PRs that introduce big feature ... fix all the nit pick and approve and merge on the next run once ci is green" after #3074 and #3293 sat on change requests.

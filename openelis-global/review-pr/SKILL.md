@@ -231,7 +231,9 @@ them explicitly, so there is nothing to ask about here either.
   <old>:<file>` over the PR copy, restored after; every `cp` and `>` target
   spelled as a literal absolute path, never `$S/$F`: a variable redirect
   target raised a permission prompt in bypass mode on #5156 r2,
-  2026-11-23), and walk the fixed rows
+  2026-11-23; confirm the restore with `git -C <repo> show <head>:<file> |
+  cmp - <file>`: `git diff --no-index <(git show ...)` fails with "cannot
+  hash /dev/fd/12", #5202 r3 and r6, 2026-11-30), and walk the fixed rows
   plus every lane the fix's shared code reaches (#5127 r2, 2026-11-18: all
   7 new tests failed on the old files; the `OrderContext` fix reached the
   clinical and vector lanes, walked clean).
