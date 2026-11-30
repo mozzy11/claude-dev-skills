@@ -56,11 +56,18 @@ an improvement makes the work better or faster, never sloppier.
 - A queued session whose id already heads a CHANGELOG entry had its retro
   in-session: drop its line without re-reading the transcript (2026-10-20,
   e12ccec5 was queued by the SessionEnd hook after its own retro).
+- A session that was resumed after an earlier retro (long campaigns, usage
+  limit restarts) is read only from where that retro stopped: pass the time
+  of the retro's commit, or the "reviewed through" time in its CHANGELOG
+  entry, as `--since`. A queued session that is still running is read up to
+  now, its entry says "reviewed through <UTC time>", and its line is
+  dropped; its next SessionEnd queues it again (2026-11-30: dbe887ad, 138 MB,
+  and 2ebcd288 were both resumed and running).
 
 ## 2. Extract the signals
 
 ```
-python3 <skill-dir>/scripts/retro_signals.py <transcript.jsonl> [more.jsonl ...]
+python3 <skill-dir>/scripts/retro_signals.py [--since 2026-11-23T16:55:00Z] <transcript.jsonl> [more.jsonl ...]
 ```
 
 It prints, per session: the user's own messages (with the assistant text just

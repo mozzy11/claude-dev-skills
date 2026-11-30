@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Lists the friction signals in Claude Code session transcripts (.jsonl).
 
-Usage: retro_signals.py <transcript.jsonl> [more.jsonl ...]
+Usage: retro_signals.py [--since <ISO time>] <transcript.jsonl> [more.jsonl ...]
 
 Prints, per session: the user's own messages with the assistant text right
 before each, tool errors and blocked calls, retried commands, MCP disconnects,
 Monitor expiries, and long waits between user messages. It finds candidates
 for the session-retro skill; it does not judge them.
+
+--since skips every entry stamped before that time (for example
+2026-11-23T16:55:00Z), so a resumed session whose start already had a retro
+is read from where that retro stopped.
 """
 import json
 import re
@@ -54,16 +58,21 @@ def short(text, limit=300):
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-def report(path):
+def report(path, since=None):
     entries = []
     with open(path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
             try:
-                entries.append(json.loads(line))
+                entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if since:
+                when = parse_time(entry)
+                if when is None or when < since:
+                    continue
+            entries.append(entry)
 
-    print(f"=== {path} ({len(entries)} lines)")
+    print(f"=== {path} ({len(entries)} lines{' since ' + since.isoformat() if since else ''})")
     last_assistant_text = ""
     last_user_time = None
     commands = {}
@@ -136,11 +145,19 @@ def report(path):
 
 
 def main():
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    since = None
+    if len(args) >= 2 and args[0] == "--since":
+        since = datetime.fromisoformat(args[1].replace("Z", "+00:00"))
+        if since.tzinfo is None:
+            print("--since needs a time zone (Z or +03:00)")
+            return 1
+        args = args[2:]
+    if not args:
         print(__doc__)
         return 1
-    for path in sys.argv[1:]:
-        report(path)
+    for path in args:
+        report(path, since)
     return 0
 
 

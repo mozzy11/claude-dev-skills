@@ -203,7 +203,13 @@ question.
   frustrated, answer in at most four plain lines: the direct answer, then the
   action you are taking; no option menus, no phase vocabulary (2026-11-05,
   CI shards: "youre really talking too much and i dint read all", "please i
-  dont get i think youre confusing").
+  dont get i think youre confusing"). A message the user sends mid-turn
+  (it arrives beside a tool result) is answered in your very next message,
+  before the next tool call. A session resumed after hours away (usage
+  limit, crash, restart) opens with the status block (done, in flight,
+  next step), then re-checks the state (2026-11-30: both resumed sessions
+  got "what are you working on now and what the status ??" within four
+  minutes; dbe887ad posted three step notes without answering it).
 - **"You told me X": search before answering.** Grep this session's
   transcript and the mission notes for X before saying you never said it;
   open with what you did say and what became of it (2026-11-11, 7a0ff29f:
@@ -245,6 +251,23 @@ question.
 - **Everything flows through `develop`**: commit on local `develop` → push to
   the fork's `origin/develop` → PR from fork `develop` to upstream `develop`.
   One open PR at a time keeps that flow unambiguous.
+- **`develop` carries another session's PR.** Park the finished commit
+  (memory `parked-commit-one-pr-at-a-time`) and say it plainly in the first
+  wait message: "the fix is ready, but your develop branch is carrying the
+  OGC-xxxx PR, so this PR cannot open from it yet". Offer the two ways
+  forward: wait, or open this one PR from a temporary branch on your fork.
+  The temporary branch is the user's call per PR, never the default
+  (2026-11-26, OGC-1681 waited a day behind the OGC-1200 campaign; "sorry
+  what do you mean cant open ??", then "can temporaliyl make this thru
+  another branch , just for this one ??"). When approved:
+  `git clone -q --shared --no-checkout <checkout> claude-work/<ticket>/src`,
+  add the `fork` and `upstream` remotes, `checkout -b <ticket>` from the
+  parked commit with `branch -u upstream/develop` (the pre-push gate then
+  checks only this commit), `ln -s <checkout>/frontend/node_modules` into
+  the clone's `frontend/` (the gate's `npx --no-install prettier` blocked
+  the first push), `push fork HEAD:refs/heads/<ticket>`, and
+  `gh pr create --head mozzy11:<ticket> --draft`. Delete the fork branch
+  after the merge.
 
 ## 3. Implement
 
@@ -268,6 +291,13 @@ question.
   capture the real error/stack trace. Fix causes, not symptoms.
 - Minimal, focused diff. No drive-by refactors. No inline explanatory comments
   inside method bodies — rationale goes in the commit message or Javadoc.
+- **A new Liquibase file takes a number no open PR uses.** Before naming
+  it, list the folder on `upstream/develop`, on local `develop` and in every
+  open PR (`gh pr list -R DIGI-UW/OpenELIS-Global-2 --state open --limit 300
+  --json number,files --jq '.[] | "\(.number) \(.files[].path)"' | grep
+  liquibase/<folder>`), and take the next number above all of them
+  (2026-11-28: #5202 took 3.6.x.x `051` fifty minutes after #5203 opened
+  with `051` and `052`; a contributor caught it, both reviews missed it).
 - Multi-part work → one meaningful commit per logical piece; small fix → one
   clean commit. Reference the Jira key in the commit subject. Commit body:
   a few plain sentences on why, no trailers (see §0 Authorship — no

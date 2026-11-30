@@ -243,8 +243,10 @@ Run these before reading logic:
 - **Submodule pointers**: for each changed gitlink, check ancestry both ways
   (`git merge-base --is-ancestor`). A pointer that is an *ancestor* of the
   base branch's is a **rewind** — it silently reverts other people's work.
-- **Liquibase**: changeset filename/number collisions against the base branch,
-  duplicate `(id, author)` pairs, orphaned files, includes that don't resolve,
+- **Liquibase**: changeset filename/number collisions against the base branch
+  and against every other open PR that adds a file to the same folder
+  (2026-11-28: #5202 and #5203 both added 3.6.x.x `051`; a contributor
+  caught it, both reviews missed it), duplicate `(id, author)` pairs, orphaned files, includes that don't resolve,
   and whether reruns are guarded (`preConditions onFail="MARK_RAN"`). Two
   changesets redeclaring the same CHECK constraint = last-writer-wins.
   A data changeset that rewrites a column under a unique index (trim, lower)
