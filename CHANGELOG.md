@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-11-30 (session f7fd60a6, review-all-prs run 20261130-041750)
+
+- review-all-prs §2a step 4, §5a, waiting-on-author row, decision table: small PRs (bug fix, typo, refactor, test, minor improvement) are finished by me on the first review: fix every finding on the branch, resolve threads, approve in the same run, merge next run on green; change requests only for big features; old change requests on small PRs are converted the same way. Evidence: user, "only make request change for PRs that introduce big feature ... fix all the nit pick and approve and merge on the next run once ci is green" after #3074 and #3293 sat on change requests.
+- review-pr §5: same rule at the verdict step.
+
 ## 2026-11-30 retro of dbe887ad (tail after 04:24Z, OGC-1200 #5203 review round)
 - resolve-issue §3 inversion: a scripted inversion edit is chained to the test with `&&`. Twice a Spotless-rewrapped line made the edit fail ("ValueError: substring not found", 11-30; an AssertionError on 11-26) and the test then passed on the unchanged fix.
 - Memory parked-commit-one-pr-at-a-time: check untracked files after moving develop between slices; 15 parked 10a files stayed untracked after the reset to the 9d head, compiled into the 9d stack and failed four vitest files.

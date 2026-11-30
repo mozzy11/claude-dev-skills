@@ -175,7 +175,7 @@ then the step below, then `prs.py decide <key>`, then carry out its actions
 | `check-obsolete` | §4. If it is not obsolete, continue with the step shown as `(then ...)`. |
 | `gate` | The head is unchanged since your last clean review. Read the comments and reviews posted since that review. If nothing new, go straight to `decide` (no re-review, no re-test). If something new, review it as `re-review`. |
 | `verify-fixes` | §5e: verify the fixes from an earlier run. |
-| `waiting-on-author` | `prs.py record <key> --review waiting-on-author`, then `decide` (C). No new review and no comment: the request already stands. |
+| `waiting-on-author` | A **small** PR (§2a step 4): do the requested changes yourself, then approve; the next run merges it on green. A big feature (`major`): `prs.py record <key> --review waiting-on-author`, then `decide` (C), with no new review or comment. |
 | `low-risk-review` | §3. |
 | `review-approved`, `re-review`, `review-major`, `review` | Deep review, §2a. |
 
@@ -267,9 +267,28 @@ reason, and the final message names that count.
    Playwright config in the copy with no setup projects; never run a repo
    spec project on a light stack, since `participant-setup` seeds through
    `docker exec <db> psql -d clinlims`, the shared database.
-4. Findings: a minor issue you fix yourself (§5). A blocking issue, measured
-   against the review-pr §0 bar, becomes `--issue "..."` and a change
-   request.
+4. Findings. **Small PRs are finished by you, never sent back** (user,
+   2026-11-30, after #3074 and #3293 sat for weeks on change requests:
+   "only request changes for PRs that introduce a big feature; for small
+   bug fixes, typos, minor code improvements, on the first review fix all
+   the nit picks and approve, and merge on the next run once CI is
+   green"). A small PR is any PR that is not a big feature: a bug fix, a
+   typo or docs fix, a refactor, a test addition, a dependency or config
+   tweak, a minor improvement. For it, on the first review: fix every
+   finding yourself on its branch (§5, the scope limit in §5a does not
+   apply), including a missing regression test, a conflict with develop, a
+   changeset renumber, formatting, scope noise and review-thread nits from
+   anyone (Copilot included); reply on and resolve those threads; then
+   **approve in the same run** with a body naming what you changed, so the
+   next run merges it as approved-regular once every check is green. A
+   standing change request of yours on a small PR is converted the same
+   way when the run reaches it (`waiting-on-author` included): do the fix,
+   then approve. Only when the fix needs a product decision you cannot
+   default safely (which of two behaviours the lab wants), name it in G
+   and still fix everything else. **Change requests are for big features
+   only** (`major`: a new workflow, screen or schema): there a blocking
+   issue, measured against the review-pr §0 bar, becomes `--issue "..."`
+   and a change request.
 5. Record what you found:
    `prs.py record <key> --review clean|fixed|changes --sha <head you reviewed> --summary "..." --findings "..." --tests "..."`
    adding `--issue "..."` for each blocking finding. With `--review
@@ -415,9 +434,10 @@ line if any, and invite them to reopen if it still adds something.
 
 **5a. What qualifies:** formatting, naming, a small refactor inside the
 changed lines, documentation corrections, lint, small test improvements, a
-missing message key in `en.json`, a lockfile regeneration. Not new
-behaviour, architecture, or anything beyond the PR's scope; those are
-issues for the author. review-pr §3 "Any change YOU author" applies to every
+missing message key in `en.json`, a lockfile regeneration. On a small PR
+(§2a step 4) everything the review finds qualifies, including a regression
+test, a conflict resolution and a scope trim; only a big feature's design
+issues go back to its author. review-pr §3 "Any change YOU author" applies to every
 line you write: test it, and walk it live where the PR needed a walk.
 
 **5b. Can you push?** Yes for a same-repository branch (Dependabot) or a
@@ -538,6 +558,7 @@ right column names the test that pins each row of the user's scenarios.
 | Regular, approved before the run, minor issues you fixed this run | wait-ci; green → re-check your commits → merge (A) | `test_02` |
 | Major (any approval history), review clean, checks green | Approve, leave open (B) | `test_03` |
 | Regular, never reviewed, review clean | Approve; not merged (G: mergeable next run if unchanged). A large feature is major → B | `test_04` |
+| Small PR (not a big feature) with findings, first review or an old change request of yours | Fix every finding on its branch, resolve the threads, approve in the same run; next run merges on green. No change request | user, 2026-11-30 |
 | Approval posted during this run (yours) | Never counts for a merge in this run | `test_04b` |
 | Low-risk, first encounter, no issues, checks green, rules met | Approve and merge (A, first-run) | `test_05` |
 | Low-risk, issues you fixed and pushed this run | D; stop, even if CI turns green | `test_06` |
