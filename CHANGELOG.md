@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-11-30 retro of dbe887ad (tail after 04:24Z, OGC-1200 #5203 review round)
+- resolve-issue §3 inversion: a scripted inversion edit is chained to the test with `&&`. Twice a Spotless-rewrapped line made the edit fail ("ValueError: substring not found", 11-30; an AssertionError on 11-26) and the test then passed on the unchanged fix.
+- Memory parked-commit-one-pr-at-a-time: check untracked files after moving develop between slices; 15 parked 10a files stayed untracked after the reset to the 9d head, compiled into the 9d stack and failed four vitest files.
+- The mid-turn status question was answered in the same turn (rule from the earlier 11-30 entry held). #5202 already renumbered its changeset to 053, so the Liquibase clash is resolved. Permission log empty.
+
 ## 2026-11-30 retro of 2ebcd288 and dbe887ad (tails, reviewed through 2026-11-30T04:24Z, both still running), 08f498fc (review-all-prs, tail), 93dc6e3e and ed4f718c (headless reviews of #5203 and #5202); 6fe09b27 dropped (retro in-session)
 - resolve-issue §2: when `develop` carries another session's PR, the first wait message says so plainly and offers a temporary fork branch as the user's choice for that PR, with the steps that opened #5202 (shared clone, branch tracking upstream develop, linked `frontend/node_modules` for the gate's prettier, push to `fork <ticket>`). 2ebcd288: OGC-1681 waited a day behind the OGC-1200 campaign with "say OGC-1681 first" as the only offer; user: "sorry what do you mean cant open ??", then "can temporaliyl make this thru another branch , just for this one ??". Memory branching-user-controls records the one-PR approval.
 - resolve-issue §3 and review-pr Liquibase check: a new changeset number is checked against every open PR's files, not only develop. #5202 took 3.6.x.x `051` fifty minutes after #5203 opened with `051` and `052`; a contributor caught it on 11-28, the self-review and both headless reviews missed it.

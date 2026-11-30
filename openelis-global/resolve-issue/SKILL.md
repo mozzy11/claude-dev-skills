@@ -338,6 +338,10 @@ question.
   executed: a report with the previous run's elapsed time, or a compile
   error, is no inversion; in zsh list several files literally
   (`for f in a.java b.java`), since `$F` does not split (2026-10-21, twice).
+  A scripted inversion edit must stop the run when it does not apply: chain
+  the edit and the test with `&&`, never `;`. Spotless rewraps the line the
+  script searches for, the edit fails, and the test passes on the unchanged
+  fix (2026-11-26 and 2026-11-30, OGC-1200).
   Run each new unit test class alone once (`-Dtest=<Class>`): a class that
   passes only after another test started Spring is order-dependent
   (2026-10-21, ShippedLabelsTest). A check that reads a build artifact (a
