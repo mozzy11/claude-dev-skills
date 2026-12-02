@@ -12,7 +12,7 @@
     {"login": "ibacher", "names": ["Ian", "Ian Bacher"]}
   ],
   "issue_check": {
-    "core_team": ["mozzy11", "pmanko", "samuelmale", "mherman22", "reagan-meant", "ibacher"],
+    "core_team": ["mozzy11", "pmanko", "samuelmale", "mherman22", "reagan-meant", "ibacher", "Agaba-derrick"],
     "categories": ["major"],
     "jira_key_regex": "\\b(?:OGC)-\\d+\\b"
   },
