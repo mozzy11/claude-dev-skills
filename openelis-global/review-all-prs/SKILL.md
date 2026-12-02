@@ -385,17 +385,38 @@ Outcomes:
   you checked) → `prs.py merge <key>`. This is a **first-run merge**. If a
   branch rule your approval does not satisfy remains (code owners, a BLOCKED
   merge state), the merge bypasses it with `--admin` and the report says so.
-- **Issues you can fix safely** (§5) → fix, push, confirm CI started, then
+- **Issues you can fix safely** (§5) on a docs or config PR (never a
+  dependency bot PR, see below) → fix, push, confirm CI started, then
   `record <key> --review fixed --sha <head you reviewed> --issue "..." --fix-sha <sha> --fix-summary "..." --issue-fixed I<n>`
   → `decide` gives D. **Stop there for this PR**: no approval and no merge
   in this run, even if CI turns green while the run continues. The next run
   verifies and merges it (§5e).
 - **Issues you cannot fix** → `record --review changes --issue ...` and
   request changes (comment on a bot PR) → C.
-- **CI failing** → attribute it per review-pr §3. Caused by the bump and
-  fixable: the fix path above. Not fixable: C. Infrastructure: rerun the
-  failed jobs once (`gh run rerun <id> --failed`) and wait-ci. Never merge
-  with any check red or pending, required or not.
+- **CI failing** → attribute it per review-pr §3. Infrastructure: rerun the
+  failed jobs once (`gh run rerun <id> --failed`) and wait-ci. Caused by
+  the change: on a dependency bot PR see below; on a docs or config PR, the
+  fix path above. Never merge with any check red or pending, required or
+  not.
+
+**Dependency bot PRs are never fixed; a bump that breaks the build is
+closed** (user, 2026-12-02: "dont fix dependant bots PR, if it breaks the
+code, just close with a reason"). This holds for every Dependabot or
+Renovate PR, whatever its category or size. No push to its branch: no
+import migration, no reformat, no lockfile edit. When a check on the
+current head fails because of the bump (a compile error, a failing test, a
+format or lint check the new version changes), read the failed job's log
+to confirm the bump is the cause (an infrastructure failure gets one rerun
+first), then close it:
+`prs.py close-broken-bot <key> --why "<what breaks, from the log>" --failed-job <job URL> [--failed-job <job URL>] --comment-file <file>`.
+It refuses unless the author is a dependency bot and every job URL is a
+failed job on the PR's current head. The comment is two or three plain
+lines: what fails, the job link, the first error lines, and that the
+update needs the code migrated in its own PR first. Report it in E. When
+the needed migration is small and clearly worth doing, name it in the
+report for the user; never open that PR on your own. (2026-12-02: #5265,
+96 Maven bumps, compile errors on `javax.validation` and
+`liquibase.repackaged`; #5260, 35 npm bumps, Prettier restyles 10 files.)
 
 ## 4. Outdated and superseded PRs
 
@@ -442,11 +463,11 @@ test, a conflict resolution and a scope trim; only a big feature's design
 issues go back to its author. review-pr §3 "Any change YOU author" applies to every
 line you write: test it, and walk it live where the PR needed a walk.
 
-**5b. Can you push?** Yes for a same-repository branch (Dependabot) or a
-fork PR with `maintainer_can_modify` true (`show` prints both). Otherwise
-put the change in a review comment as a suggestion and treat it as an issue
-for the author. Pushing to a Dependabot branch stops Dependabot from
-rebasing it; say so in the fix summary.
+**5b. Can you push?** Never to a dependency bot PR (§3: a bump that breaks
+the build is closed, not fixed). Yes for a fork PR with
+`maintainer_can_modify` true or a same-repository branch (`show` prints
+both). Otherwise put the change in a review comment as a suggestion and
+treat it as an issue for the author.
 
 **5c. How:**
 - No worktree and no branch in the main checkout. Use a disposable clone

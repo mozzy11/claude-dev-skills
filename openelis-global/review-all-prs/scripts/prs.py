@@ -12,6 +12,7 @@
     python3 -I prs.py merge <key>
     python3 -I prs.py merge-approved [<key> ...] [--dry-run]
     python3 -I prs.py close <key> --why TEXT --evidence URL [--evidence URL] --salvage TEXT --comment-file F
+    python3 -I prs.py close-broken-bot <key> --why TEXT --failed-job URL [--failed-job URL] --comment-file F
     python3 -I prs.py update-branch <key>
     python3 -I prs.py approve-runs <key>
     python3 -I prs.py wait-ci <key> [<key> ...] [--minutes N]
@@ -1014,6 +1015,49 @@ def cmd_close(args, cfg, st):
     print(f"closed {key}; evidence: {', '.join(good)}")
 
 
+def _verify_failed_job(url: str, repo: str, head: str) -> str | None:
+    m = re.match(r"https://github\.com/([^/]+/[^/]+)/actions/runs/\d+/job/(\d+)", url)
+    if not m or m.group(1).lower() != repo.lower():
+        return None
+    job = rest(f"repos/{repo}/actions/jobs/{m.group(2)}", check=False) or {}
+    if job.get("conclusion") == "failure" and job.get("head_sha") == head:
+        return job.get("name") or "failed job"
+    return None
+
+
+def cmd_close_broken_bot(args, cfg, st):
+    repo, number = parse_key(args.key, cfg)
+    key = key_of(repo, number)
+    run = st.require_run()
+    ledger = st.ledger()
+    live = fetch_live(repo, number)
+    _refuse_excluded(live, cfg)
+    if live["state"] != "OPEN":
+        print(f"{key} is already {live['state'].lower()}")
+        return
+    bots = {policy.norm_login(b) for b in cfg["bots"]["dependency"]}
+    if policy.norm_login(live["author"].get("login")) not in bots:
+        die("close-broken-bot refused: the author is not a dependency bot (config bots.dependency)")
+    checked = [(u, _verify_failed_job(u, repo, live["headRefOid"])) for u in args.failed_job]
+    bad = [u for u, name in checked if not name]
+    if bad:
+        die("close-broken-bot refused: not a failed job on the current head: " + ", ".join(bad))
+    good = [f"{name}: {u}" for u, name in checked]
+    salvage = "none: dependency bot PRs are not fixed by hand; the bot proposes the update again"
+    _check_body(args.comment_file, live, cfg)
+    gh(["pr", "comment", str(number), "--repo", repo, "--body-file", args.comment_file], retries=1)
+    gh(["pr", "close", str(number), "--repo", repo], retries=1)
+    entry = entry_for(ledger, key)
+    entry["state"] = "closed"
+    entry["closed"] = {"run": run["id"], "why": args.why, "evidence": good, "salvage": salvage}
+    history(entry, run, f"closed (dependency bump breaks the build): {args.why}")
+    rec_for(run, key).update({"bucket": "E", "why": args.why, "evidence": good, "salvage": salvage,
+                              "title": live["title"], "author": live["author"].get("login"), "url": live["url"]})
+    st.save_ledger(ledger)
+    st.save_run(run)
+    print(f"closed {key}; failed on the head: {', '.join(good)}")
+
+
 def cmd_update_branch(args, cfg, st):
     repo, number = parse_key(args.key, cfg)
     key = key_of(repo, number)
@@ -1370,6 +1414,12 @@ def main(argv=None):
     s.add_argument("--why", required=True)
     s.add_argument("--evidence", action="append", required=True)
     s.add_argument("--salvage", required=True)
+    s.add_argument("--comment-file", required=True)
+    s = sub.add_parser("close-broken-bot")
+    s.add_argument("key")
+    s.add_argument("--why", required=True, help="what the bump breaks, from the job log")
+    s.add_argument("--failed-job", action="append", required=True,
+                   help="a failed Actions job URL on the current head (.../actions/runs/<id>/job/<id>)")
     s.add_argument("--comment-file", required=True)
     s = sub.add_parser("update-branch")
     s.add_argument("key")
