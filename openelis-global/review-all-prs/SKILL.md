@@ -530,9 +530,14 @@ notice ends the wait. Then for each key:
 ## 7. Report and close the run
 
 ```
+prs.py reconcile  # records PRs you merged outside prs.py (merge loops, by hand) as A in the run and ledger
 prs.py report     # sections A to H from the run records, written to reports/<id>.md
 prs.py run-end    # stores each PR's state in the ledger for the next run
 ```
+
+- Always `reconcile` first: a merge loop's `gh pr merge` never reaches the
+  ledger, and without it the report counted 9 merges where GitHub showed
+  57 (2026-12-02, run 20261130-041750).
 
 - `report` exits 5 if the buckets do not add up to the PRs inspected. Fix
   the records (a PR without `decide` lands in N); never edit the numbers.

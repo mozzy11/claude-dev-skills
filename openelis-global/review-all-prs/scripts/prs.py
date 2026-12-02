@@ -15,6 +15,7 @@
     python3 -I prs.py update-branch <key>
     python3 -I prs.py approve-runs <key>
     python3 -I prs.py wait-ci <key> [<key> ...] [--minutes N]
+    python3 -I prs.py reconcile
     python3 -I prs.py report
     python3 -I prs.py run-end
 
@@ -1182,6 +1183,7 @@ def cmd_report(args, cfg, st):
     sec = {
         "A": lambda k, p, r, e: item(k, p, r, e, [
             r.get("summary"), f"why it qualified: {r.get('why')}",
+            f"merge: {r.get('merge_kind')}, {(r.get('merge_sha') or '')[:9]}" if r.get("merge_kind") in ("merged outside prs.py", "user-directed") else
             f"merge: {r.get('merge_kind')} ({'low-risk maintenance' if r.get('category') == 'low-risk' else 'previously approved regular PR'}), {(r.get('merge_sha') or '')[:9]}",
             "bypassed branch protection: " + "; ".join(r["bypassed"]) if r.get("bypassed") else None,
             "fixes: " + "; ".join(f["summary"] for f in e.get("fixes", [])) if e.get("fixes") else None,
@@ -1202,7 +1204,8 @@ def cmd_report(args, cfg, st):
             "before it can merge: " + "; ".join(b for b in dict.fromkeys(r.get("blockers", [])) if b not in (r.get("why") or ""))
             if any(b not in (r.get("why") or "") for b in r.get("blockers", [])) else None,
             f"note: {r.get('remaining')}" if r.get("remaining") else None]),
-        "N": lambda k, p, r, e: item(k, p, r, e, [f"next step: {(r.get('plan') or {}).get('step')}" + ("" if (r.get("plan") or {}).get("in_budget", True) else " (deep-review budget reached)")]),
+        "N": lambda k, p, r, e: item(k, p, r, e, [f"gone: {r['gone']}" if r.get("gone") else
+                                                  f"next step: {(r.get('plan') or {}).get('step')}" + ("" if (r.get("plan") or {}).get("in_budget", True) else " (deep-review budget reached)")]),
     }
     for b, title in policy.BUCKETS.items():
         rows = buckets[b]
@@ -1236,6 +1239,63 @@ def cmd_report(args, cfg, st):
     print(f"written to {out}")
     if total != inspected:
         sys.exit(5)
+
+
+RECONCILE_FIELDS = "number url title state mergedAt author{login} mergedBy{login} mergeCommit{oid}"
+
+
+def merged_states(repo: str, numbers: list[int]) -> list[dict]:
+    owner, name = repo.split("/")
+    out = []
+    for i in range(0, len(numbers), 50):
+        chunk = numbers[i:i + 50]
+        body = " ".join(f"p{n}: pullRequest(number:{n}){{{RECONCILE_FIELDS}}}" for n in chunk)
+        data = graphql(f'query{{repository(owner:"{owner}",name:"{name}"){{{body}}}}}')
+        out += [v for v in (data["repository"] or {}).values() if v]
+    return out
+
+
+def cmd_reconcile(args, cfg, st):
+    run = st.require_run()
+    inv = st.inventory(run)
+    ledger = st.ledger()
+    me = policy.norm_login(rest("user")["login"])
+    moved = []
+    by_repo: dict[str, list[int]] = {}
+    for key in inv["prs"]:
+        rec = run["prs"].get(key) or {}
+        if rec.get("bucket") in ("A", "E") or (rec.get("plan") or {}).get("excluded"):
+            continue
+        repo, number = key.split("#")
+        by_repo.setdefault(repo, []).append(int(number))
+    for repo, numbers in sorted(by_repo.items()):
+        for n in merged_states(repo, sorted(numbers)):
+            key = f"{repo}#{n['number']}"
+            rec = rec_for(run, key)
+            merger = (n.get("mergedBy") or {}).get("login") or ""
+            if n.get("state") == "CLOSED":
+                rec["gone"] = "closed on GitHub, not by this sweep"
+                continue
+            if n.get("state") != "MERGED":
+                continue
+            if policy.norm_login(merger) != me or n["mergedAt"] < run["started"]:
+                rec["gone"] = f"merged by {merger} ({n['mergedAt'][:10]}), not by this sweep"
+                continue
+            sha = (n.get("mergeCommit") or {}).get("oid")
+            entry = entry_for(ledger, key)
+            entry["state"] = "merged"
+            entry["merged"] = {"run": run["id"], "sha": sha, "at": n["mergedAt"],
+                               "kind": "merged outside prs.py", "bypassed": []}
+            history(entry, run, f"merged as {sha} outside prs.py (found by reconcile; was bucket {rec.get('bucket') or 'N'})")
+            rec.update({"bucket": "A", "merge_sha": sha, "merge_kind": "merged outside prs.py", "bypassed": [],
+                        "why": rec.get("why") or "reviewed in this run; merged on green outside prs.py",
+                        "ci": "green at merge", "title": n["title"], "url": n["url"],
+                        "author": (n.get("author") or {}).get("login")})
+            moved.append(f"{key} -> A ({sha[:9] if sha else '?'})")
+    st.save_ledger(ledger)
+    st.save_run(run)
+    print("\n".join(moved) or "nothing to reconcile")
+    print(f"reconciled {len(moved)}")
 
 
 def cmd_run_end(args, cfg, st):
@@ -1318,6 +1378,7 @@ def main(argv=None):
     s = sub.add_parser("wait-ci")
     s.add_argument("keys", nargs="+")
     s.add_argument("--minutes", type=int)
+    sub.add_parser("reconcile")
     sub.add_parser("report")
     sub.add_parser("run-end")
     args = ap.parse_args(argv)
