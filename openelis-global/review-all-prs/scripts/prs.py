@@ -12,6 +12,8 @@
     python3 -I prs.py merge <key>
     python3 -I prs.py merge-approved [<key> ...] [--dry-run]
     python3 -I prs.py close <key> --why TEXT --evidence URL [--evidence URL] --salvage TEXT --comment-file F
+    python3 -I prs.py stale [--days 90]
+    python3 -I prs.py close-stale <key> [--days 90]
     python3 -I prs.py close-broken-bot <key> --why TEXT --failed-job URL [--failed-job URL] --comment-file F
     python3 -I prs.py issue-check [<key> ...]
     python3 -I prs.py update-branch <key>
@@ -866,6 +868,14 @@ def cmd_review(args, cfg, st):
     if args.sha and args.sha != live["headRefOid"]:
         die(f"refused: the head is now {live['headRefOid'][:9]}, not {args.sha[:9]}; review the new commits first")
     state = {"approve": "APPROVED", "request-changes": "CHANGES_REQUESTED", "comment": "COMMENTED"}[args.event]
+    if args.event == "approve":
+        entry0 = ledger["prs"].get(key) or {}
+        category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
+        if category in cfg["issue_check"]["categories"]:
+            v = issue_verdict(live, cfg, entry0)
+            if v["verdict"] != "ok":
+                die(f"refused: a big PR without a core-approved issue is never approved ({v['why']}); "
+                    "fix its nits and list it for the user")
     me = policy.norm_login(cfg["self_login"])
     dup = [
         r for r in live["reviews"]
@@ -1033,6 +1043,108 @@ def _verify_failed_job(url: str, repo: str, head: str) -> str | None:
     if job.get("conclusion") == "failure" and job.get("head_sha") == head:
         return job.get("name") or "failed job"
     return None
+
+
+ACTIVITY_QUERY = (
+    "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){"
+    "pullRequest(number:$number){number title url state isDraft createdAt mergeable baseRefName "
+    "author{__typename login ... on User{name}} "
+    "commits(last:100){nodes{commit{committedDate author{user{login}} committer{user{login}}}}} "
+    "comments(last:100){nodes{author{login} createdAt}} "
+    "reviews(last:100){nodes{author{login} submittedAt}} "
+    "reviewThreads(last:100){nodes{comments(last:50){nodes{author{login} createdAt}}}}}}}"
+)
+
+
+def author_activity(repo: str, number: int) -> dict:
+    owner, name = repo.split("/")
+    pr = graphql(ACTIVITY_QUERY, owner=owner, name=name, number=number)["repository"]["pullRequest"]
+    author = policy.norm_login((pr.get("author") or {}).get("login"))
+    stamps = [pr["createdAt"]]
+    for c in (pr.get("commits") or {}).get("nodes") or []:
+        commit = c["commit"]
+        people = {policy.norm_login(((commit.get(r) or {}).get("user") or {}).get("login")) for r in ("author", "committer")}
+        if author in people:
+            stamps.append(commit["committedDate"])
+    for c in (pr.get("comments") or {}).get("nodes") or []:
+        if policy.norm_login((c.get("author") or {}).get("login")) == author:
+            stamps.append(c["createdAt"])
+    for r in (pr.get("reviews") or {}).get("nodes") or []:
+        if policy.norm_login((r.get("author") or {}).get("login")) == author and r.get("submittedAt"):
+            stamps.append(r["submittedAt"])
+    for t in (pr.get("reviewThreads") or {}).get("nodes") or []:
+        for c in (t.get("comments") or {}).get("nodes") or []:
+            if policy.norm_login((c.get("author") or {}).get("login")) == author:
+                stamps.append(c["createdAt"])
+    last = max(stamps)
+    return {"pr": pr, "last": last, "days": (now_utc() - policy.parse_time(last)).days}
+
+
+def stale_reason(act: dict, cfg: dict, days: int) -> str | None:
+    """None when the PR may be closed as stale; otherwise why it may not."""
+    pr = act["pr"]
+    author = pr.get("author") or {"login": "ghost"}
+    if pr["state"] != "OPEN":
+        return f"PR is {pr['state'].lower()}"
+    excluded = policy.exclusion_reason(author, cfg)
+    if excluded:
+        return f"excluded: {excluded}"
+    if policy.is_bot(author, cfg):
+        return "bot PR (dependency bot rules apply)"
+    if pr["mergeable"] != "CONFLICTING":
+        return f"no merge conflict (mergeable {pr['mergeable']})"
+    if act["days"] <= days:
+        return f"the author was active {act['days']} days ago ({act['last'][:10]})"
+    return None
+
+
+def cmd_stale(args, cfg, st):
+    repo = cfg["repos"][0]
+    rows = json.loads(gh(["pr", "list", "--repo", repo, "--state", "open", "--limit", "500",
+                          "--json", "number,author,mergeable"]))
+    found = 0
+    for row in sorted(rows, key=lambda r: r["number"]):
+        if row["mergeable"] != "CONFLICTING" or policy.exclusion_reason(row["author"], cfg) or policy.is_bot(row["author"], cfg):
+            continue
+        act = author_activity(repo, row["number"])
+        if stale_reason(act, cfg, args.days) is None:
+            found += 1
+            print(f"STALE {repo}#{row['number']} {act['pr']['author']['login']}: author last active "
+                  f"{act['last'][:10]} ({act['days']} days), conflicts | {act['pr']['title'][:70]}")
+    print(f"{found} PR(s) with merge conflicts and no author activity for more than {args.days} days")
+
+
+def cmd_close_stale(args, cfg, st):
+    repo, number = parse_key(args.key, cfg)
+    key = key_of(repo, number)
+    run = st.require_run()
+    ledger = st.ledger()
+    act = author_activity(repo, number)
+    blocker = stale_reason(act, cfg, args.days)
+    if blocker:
+        die(f"close-stale refused: {blocker}")
+    pr = act["pr"]
+    login = pr["author"]["login"]
+    body = (f"Thanks for this contribution, @{login}. There has been no activity from you on this pull request "
+            f"since {act['last'][:10]}, and it now has merge conflicts with `{pr['baseRefName']}`, so I'm closing it "
+            f"to keep the review queue current. If you'd like to pick it up again, update the branch from "
+            f"`{pr['baseRefName']}` and reopen it, or open a new pull request, and we'll be glad to review it.\n")
+    path = st.runs_dir / run["id"] / f"close-stale-{number}.md"
+    path.write_text(body)
+    _check_body(str(path), {"author": pr["author"]}, cfg)
+    gh(["pr", "comment", str(number), "--repo", repo, "--body-file", str(path)], retries=1)
+    gh(["pr", "close", str(number), "--repo", repo], retries=1)
+    why = f"stale: no author activity since {act['last'][:10]} ({act['days']} days) and merge conflicts"
+    entry = entry_for(ledger, key)
+    entry["state"] = "closed"
+    entry["closed"] = {"run": run["id"], "why": why, "evidence": [], "salvage": "author may reopen"}
+    history(entry, run, f"closed: {why}")
+    rec_for(run, key).update({"bucket": "E", "why": why, "evidence": [f"author last active {act['last'][:10]}"],
+                              "salvage": "the author may reopen after updating the branch",
+                              "title": pr["title"], "author": login, "url": pr["url"]})
+    st.save_ledger(ledger)
+    st.save_run(run)
+    print(f"closed {key}; {why}")
 
 
 def cmd_close_broken_bot(args, cfg, st):
@@ -1534,6 +1646,11 @@ def main(argv=None):
     s.add_argument("--evidence", action="append", required=True)
     s.add_argument("--salvage", required=True)
     s.add_argument("--comment-file", required=True)
+    s = sub.add_parser("stale")
+    s.add_argument("--days", type=int, default=90)
+    s = sub.add_parser("close-stale")
+    s.add_argument("key")
+    s.add_argument("--days", type=int, default=90)
     s = sub.add_parser("close-broken-bot")
     s.add_argument("key")
     s.add_argument("--why", required=True, help="what the bump breaks, from the job log")

@@ -17,7 +17,7 @@ from datetime import datetime
 
 BUCKETS = {
     "A": "Successfully merged",
-    "B": "Big PRs awaiting your decision (no core-approved issue; reviewed and approved, never merged here)",
+    "B": "Big PRs awaiting your decision (no core-approved issue; reviewed and nits fixed, not approved)",
     "C": "Awaiting further changes",
     "D": "Fixed and waiting for CI (re-evaluated on the next run)",
     "E": "Closed as outdated or superseded",
@@ -619,8 +619,8 @@ def decide(f: dict) -> dict:
        open_issues, self_approved_head, admin_blockers [text], issue_ok (a major
        PR links a Jira key or a GitHub issue the core team opened or assigned)
     actions: approve, request-changes, merge, wait-ci (in order)
-    A big PR without a core-approved issue is reviewed, fixed and approved like
-    any other, but never merged: it goes to B and the user decides (user,
+    A big PR without a core-approved issue is reviewed and its nits fixed, but
+    never approved or merged: it goes to B and the user decides (user,
     2026-12-02). Nothing is ever posted on the PR about its issue.
     """
 
@@ -685,15 +685,6 @@ def decide(f: dict) -> dict:
         return out("A", approve + ["merge"], why, merge_kind=kind)
 
     if category == "major":
-        if review == "fixed":
-            return out("G", ["wait-ci"], "minor fixes pushed in this run: approve once CI is green")
-        if ci == "failing":
-            return out("G", [], "required checks failing")
-        if ci in ("pending", "none"):
-            return out("G", ["wait-ci"] if ci == "pending" else [], "required checks still running" if ci == "pending" else "no CI ran on the head")
-        hard = [a for a in admin if "conflict" in a or "targets" in a]
-        if hard:
-            return out("G", [], "; ".join(hard))
-        return out("B", approve, "big PR without a core-approved issue: approved, never merged by this skill; you decide")
+        return out("B", [],"big PR without a core-approved issue: nits fixed, never approved or merged by this skill; you decide")
 
     return out("G", [], f"unknown category {category!r}")

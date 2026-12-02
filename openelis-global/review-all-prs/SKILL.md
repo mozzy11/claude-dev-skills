@@ -1,6 +1,6 @@
 ---
 name: review-all-prs
-description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), merges a regular PR only on an approval given before the run and never past protection, treats a big (major) PR on a core-approved issue like a regular one (nits fixed, merged on a prior approval), reviews, fixes and approves a big PR without one but never merges it and lists it for the user (never commenting on the PR about its issue), closes PRs only on verified evidence that they are obsolete, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
+description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), merges a regular PR only on an approval given before the run and never past protection, treats a big (major) PR on a core-approved issue like a regular one (nits fixed, merged on a prior approval), fixes the nits of a big PR without one but never approves or merges it and lists it for the user (never commenting on the PR about its issue), closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
 ---
 
 # Review all PRs
@@ -150,6 +150,7 @@ the report for the user.
 prs.py run-start      # resumes an open run younger than 12 h, else starts a new one
 prs.py inventory      # every open PR + branch rules + merged history; ~5 min for ~230 PRs (Bash timeout 600000)
 prs.py plan           # one line per PR: step, category, CI, approvals, hints, in processing order
+prs.py stale          # conflicting PRs whose author has been inactive > 90 days; close each with close-stale (§4)
 ```
 
 - A resumed run keeps its id and start time, so the "this run" rules hold
@@ -307,13 +308,16 @@ reason, and the final message names that count.
      a change request; you do not fix anything on that PR, the author
      does all of it.
    - **Without a core-approved issue** (none linked, or a GitHub issue the
-     core team neither opened nor assigned): do everything exactly as for
-     a big PR on a valid issue (review, fix the nits, approve, change
-     request only for a major problem), but **never merge it**: `decide`
-     puts it in B and `prs.py merge` refuses it. List it for the user in
-     section I and the final message; the user decides whether the work is
-     wanted. If it later links a core-approved issue, it merges like the
-     PRs above.
+     core team neither opened nor assigned): review it and fix its nits
+     as for a big PR on a valid issue (a change request only for a major
+     problem), but **never approve it and never merge it** (user,
+     2026-12-02: "a PR without a valid issue doesn't get approved, only fix
+     its nitpicks, just show it to me in the summary report"). `decide`
+     puts it in B with no approve action, `prs.py review --event approve`
+     refuses it and `prs.py merge` refuses it. Post nothing on it about
+     the issue or the missing approval; list it for the user in sections B
+     and I and the final message. If it later links a core-approved issue,
+     it is approved and merged like the PRs above.
 5. Record what you found:
    `prs.py record <key> --review clean|fixed|changes --sha <head you reviewed> --summary "..." --findings "..." --tests "..."`
    adding `--issue "..."` for each blocking finding. With `--review
@@ -371,8 +375,8 @@ In plain terms (user, 2026-11-23):
 - **The first-run merge is for low-risk maintenance only.** A feature PR,
   small or large, never merges on the run that first reviews it: a regular
   PR, or a big PR on a core-approved issue, needs an approval from before
-  the run; a big PR without a core-approved issue is approved as usual but
-  never merged by this skill (B, the user decides).
+  the run; a big PR without a core-approved issue is never approved or
+  merged by this skill (B, the user decides).
 - **The review finds nothing** (a clean version bump) and **every validation
   check is green** → merge it in this run.
 - **You push a fix** → stop. Its checks run, and the **next** run verifies
@@ -468,8 +472,20 @@ kind, in mozzy11's voice: thank them, name what landed (with its link and
 date) and what it covers, say it is closed as superseded, add the salvage
 line if any, and invite them to reopen if it still adds something.
 
-- **Never close for age or inactivity alone.** Old with conflicts is a hint
-  to look, nothing more.
+- **Stale PRs: author inactive over 90 days and merge conflicts → close**
+  (user, 2026-12-02: "PRs with no response in over 3 months and have merge
+  conflicts, please close them with a decent comment; this doesn't apply to
+  PRs where the author has been responding to reviews"). Run `prs.py
+  stale` once per run, right after `plan`: it lists every open PR outside
+  the core team and the bots whose GitHub state is CONFLICTING and whose
+  author has had no activity on it (their own commits, comments, review
+  replies; your pushes and other people's comments do not count) for more
+  than 90 days. Close each with `prs.py close-stale <key>`, which re-checks
+  both conditions live, posts the standard comment (thanks, last activity
+  date, the conflicts, reopen after updating the branch) and records E.
+  Age alone, or conflicts alone, is never a reason to close; a PR whose
+  author answered within 90 days stays open however old it is.
+  (2026-12-02: #3021, the four manroop-2005 TypeScript PRs and #4010.)
 - **Automated series** (a bot that opens one PR per run with a numbered
   title): close an older one only after checking that the newest PR contains
   its changes. If each run's PR changes different entries, they are not
@@ -592,9 +608,9 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
   I validate"). It applies to `major` PRs only (big features and large
   fixes); small and low-risk PRs are exempt and keep their fix-and-merge
   path. The verdict decides only whether a big PR may merge (§2a step 4):
-  with a core-approved issue it merges; without one it is reviewed, fixed
-  and approved as usual but never merged, and the user is told. Nothing
-  about the issue is ever posted on the PR.
+  with a core-approved issue it merges; without one its nits are fixed but
+  it is never approved or merged, and the user is told. Nothing about the
+  issue is ever posted on the PR.
   `issue-check` reads GitHub's linked issues, issue URLs and `#n`
   references in the title and body (a `#n` that is a PR is ignored), and
   Jira keys in the title, body or branch. A PR is fine when it names a
@@ -637,7 +653,8 @@ right column names the test that pins each row of the user's scenarios.
 |---|---|---|
 | Regular, approved before the run, requested changes addressed, review clean, every check green, mergeable | Approve if not yet on this head, then merge (A, approved-regular) | `test_01` |
 | Regular, approved before the run, minor issues you fixed this run | wait-ci; green → re-check your commits → merge (A) | `test_02` |
-| Big (major) PR without a core-approved issue | Reviewed, fixed and approved as usual; never merged (B), listed for the user; nothing about the issue is posted on the PR | `test_03`, `test_03a` |
+| Big (major) PR without a core-approved issue | Reviewed and nits fixed; never approved or merged (B), listed for the user; nothing about the issue is posted on the PR | `test_03`, `test_03a` |
+| Author inactive more than 90 days and the PR has merge conflicts (not core team, not a bot) | `prs.py close-stale` with its standard comment (E) | user, 2026-12-02 |
 | Big PR on a core-approved issue, approved before the run, review clean (nits fixed by you), checks green | Merge (A, approved-major), never past protection | `test_03b`, `test_03c`, `test_03d` |
 | Regular, or big on a core-approved issue, never reviewed, review clean | Approve; not merged (G: mergeable next run if unchanged) | `test_04` |
 | Small PR (not a big feature) with findings, first review or an old change request of yours | Fix every finding on its branch, resolve the threads, approve in the same run; next run merges on green. No change request | user, 2026-11-30 |

@@ -221,7 +221,7 @@ class Scenarios(unittest.TestCase):
                                  reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
         d, gate, category = evaluate(pr)
         self.assertEqual(category, "major")
-        self.assertEqual((d["bucket"], d["actions"]), ("B", ["approve"]))
+        self.assertEqual((d["bucket"], d["actions"]), ("B", []))
         self.assertIn("major change without a core-approved issue: left open for your manual merge", gate)
 
     def test_03a_major_without_approved_issue_never_gets_an_issue_comment(self):
@@ -230,6 +230,7 @@ class Scenarios(unittest.TestCase):
             d, _, _ = evaluate(self._major_feature(), review_result=result)
             self.assertFalse(any("issue" in a for a in d["actions"]), (result, d["actions"]))
             self.assertNotIn("merge", d["actions"])
+            self.assertNotIn("approve", d["actions"])
 
     def test_03b_major_on_approved_issue_merges_like_regular(self):
         # user, 2026-12-02: big PRs with a validated issue get their nits fixed and merge on green
@@ -265,7 +266,7 @@ class Scenarios(unittest.TestCase):
         self.assertIn("no qualifying approval from before this run", gate)
         big = make_pr(title="feat(reports): new export builder", additions=500, deletions=20)
         d, gate, category = evaluate(big)
-        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", ["approve"]))
+        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", []))
         d, gate, category = evaluate(big, issue_ok=True)
         self.assertEqual((category, d["bucket"], d["actions"]), ("major", "G", ["approve"]))
 
