@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-02 retro of a15c5d6b (review-pr self-review of #5308) and the permission log
+- review-pr §3 shared-stack note: `git show "${R}:<path>"` with braces. The old line said quoting was enough; `git show "$R:frontend/..."` failed five times as `pr-5308ontend`. Memory project_zsh_no_word_split_reset_trap records the recurrence.
+- review-pr §3 frontend tests: a lint recipe for a few changed files (`node_modules/.bin/eslint -c <repo>/frontend/eslint.config.js --max-warnings=0 <absolute paths>`); `npm --prefix frontend exec eslint` found no files from the caller's cwd.
+- review-pr §3 failure attribution: take run and job ids as two `grep -oE` matches, never a nested `${${R#runs/}%%/*}` (the one permission-log entry, review-all-prs session f7fd60a6); and for a test-only PR whose spec accepts any 4xx, log the response body in archived head and base copies (#5308: the base refusal also named `nextVisitDate`).
+- Permission log: 1 entry (f7fd60a6, nested expansion, no allow rule can silence it), handled by the rule above; log cleared. Queue empty. No user corrections this session.
+
 ## 2026-12-02 retro of 2ebcd288 (OGC-1713, #5268 merged; reviewed through 2026-12-02T02:11Z, still running), 9711031a (headless r5, corrected by r6), and the queue
 - resolve-issue §5: a test red on develop from someone else's merge is fixed in the PR only when no PR for it is open, as its own commit, and dropped at the rebase once develop has its own fix; a CONFLICTING PR runs only its `pull_request_target` checks. #5268 carried the PatientResultsPdfTest fix, #5299 landed the same fix four hours later, the conflict skipped the PR's CI and E2E, and the watcher said ALL_SETTLED on three checks.
 - resolve-issue §7: check each Required item on the real shape before coding it (every changeset of the Liquibase context for a schema claim). #5268 shipped a cast and a test for r5's "tb_method_test is varchar", which came from setup SQL without changeset 2023092201; both were removed after r6: one extra CI and E2E cycle.

@@ -585,7 +585,9 @@ Run these before reading logic:
   2026-11-10: rows from an earlier deploy, a WAR another session rebuilt
   without the PR). This avoids a second stack while another session
   runs testcontainers on 5 GB of free disk (#4694, 2026-10-12). Use
-  `git show "<ref>:<path>"` quoted: in zsh `$P:path` is a modifier.
+  `git show "${R}:<path>"` with braces: in zsh `$R:frontend` is a modifier
+  even inside double quotes, so quoting alone fails (2026-12-02, #5308:
+  five `git show "$R:frontend/..."` reads died as "pr-5308ontend").
   When the WAR predates the head's commit time, `cmp` every changed class
   (`find ... -name 'X.class' -o -name 'X$*.class'`, no zsh glob) from the
   isolated suite copy's `target/classes` against the unzipped WAR, plus the
@@ -888,6 +890,11 @@ Run these before reading logic:
     with `UnknownHostException: fhir.openelis.org` in the log means the
     stack's FHIR container is stopped: start it, walk, stop it again (#4747,
     2026-10-15).
+  - Lint a few changed files (CI's `lint` is `eslint --max-warnings=0
+    playwright/`): `<repo>/frontend/node_modules/.bin/eslint -c
+    <repo>/frontend/eslint.config.js --max-warnings=0 <absolute paths>`;
+    `npm --prefix frontend exec eslint` resolves paths from the caller's
+    cwd and finds no files (2026-12-02, #5308).
   - Frontend unit tests: `npm --prefix frontend run test -- --run <file>`;
     `npm --prefix frontend exec vitest` runs from the caller's directory,
     misses the vitest config and fails every file (2026-10-12). Run it on
@@ -981,7 +988,14 @@ Run these before reading logic:
   the failed jobs is not a flake. Once a run is rerun, `runs/<id>/jobs` lists only the
   latest attempt: read `runs/<id>/attempts/1/jobs`, and fetch each 15 MB job
   log in its own `run_in_background` call (#5098 r3: a two-log loop hit the
-  10-minute limit).
+  10-minute limit). Take the run and job ids as two `grep -oE` matches,
+  never a nested `${${R#runs/}%%/*}` expansion: that raised a permission
+  prompt in bypass mode (2026-12-02, review-all-prs session f7fd60a6).
+  For a test-only PR whose spec accepts any 4xx, add a log-only
+  `console.log` of the response body to archived head and base copies of
+  the spec and run both: the body names the field that refused (#5308: the
+  base refusal also named `nextVisitDate`, so the test passed for a second
+  reason).
 
 ### openelis-docker pull requests
 
