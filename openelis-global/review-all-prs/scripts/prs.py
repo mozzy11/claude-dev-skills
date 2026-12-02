@@ -14,6 +14,7 @@
     python3 -I prs.py close <key> --why TEXT --evidence URL [--evidence URL] --salvage TEXT --comment-file F
     python3 -I prs.py close-broken-bot <key> --why TEXT --failed-job URL [--failed-job URL] --comment-file F
     python3 -I prs.py issue-check [<key> ...]
+    python3 -I prs.py request-issue-link <key> --body-file F
     python3 -I prs.py update-branch <key>
     python3 -I prs.py approve-runs <key>
     python3 -I prs.py wait-ci <key> [<key> ...] [--minutes N]
@@ -472,7 +473,12 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
     open_issues = sum(1 for i in entry.get("issues") or [] if i.get("status") == "open")
     self_approved = policy.self_approved_head(live, cfg)
     gate_live = dict(live, ci=ci)
+    issue = issue_verdict(live, cfg, entry) if category == "major" and not excluded else None
+    if issue:
+        run["prs"].setdefault(key, {})["issue_check"] = issue
+    issue_ok = bool(issue and issue["verdict"] == "ok")
     ctx = {
+        "issue_ok": issue_ok,
         "excluded": excluded,
         "ledger_merged": entry.get("state") == "merged",
         "category": category,
@@ -504,9 +510,11 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
         "self_approved_head": self_approved,
         "admin_blockers": admin,
         "bypass": [g["text"] for g in bypassed],
+        "issue_ok": issue_ok,
+        "issue_link_requested": bool(entry.get("issue_link_requested")),
     })
     return {
-        "key": key, "category": category, "classification": cls, "override_note": note,
+        "key": key, "category": category, "classification": cls, "override_note": note, "issue": issue,
         "approval": approval, "ci": ci, "review": review, "reviewed_sha": reviewed_sha,
         "review_reused": reused, "fixed_this_run": fixed_this_run, "prior_fixes": prior_fixes,
         "open_issues": open_issues, "self_approved_head": self_approved, "gate": hard,
@@ -773,6 +781,9 @@ def cmd_record(args, cfg, st):
         rec["updates"] = entry["updates"] = ups
     if args.posted:
         rec.setdefault("posted", []).append(args.posted)
+    if args.issue_flag:
+        entry["issue_flag"] = args.issue_flag
+        history(entry, run, f"issue link flagged by hand: {args.issue_flag}")
     st.save_ledger(ledger)
     st.save_run(run)
     print(f"recorded {key}")
@@ -857,6 +868,14 @@ def cmd_review(args, cfg, st):
     if args.sha and args.sha != live["headRefOid"]:
         die(f"refused: the head is now {live['headRefOid'][:9]}, not {args.sha[:9]}; review the new commits first")
     state = {"approve": "APPROVED", "request-changes": "CHANGES_REQUESTED", "comment": "COMMENTED"}[args.event]
+    if args.event == "approve":
+        entry0 = ledger["prs"].get(key) or {}
+        category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
+        if category in cfg["issue_check"]["categories"]:
+            v = issue_verdict(live, cfg, entry0)
+            if v["verdict"] != "ok":
+                die(f"refused: a big PR without a core-approved issue is never approved ({v['why']}); "
+                    "post the review as a comment and `prs.py request-issue-link`")
     me = policy.norm_login(cfg["self_login"])
     dup = [
         r for r in live["reviews"]
@@ -1254,12 +1273,57 @@ def github_issue_status(repo: str, number: int, pr_author: str, core: set[str]) 
     return out
 
 
+def issue_verdict(pr: dict, cfg: dict, entry: dict | None = None) -> dict:
+    if (entry or {}).get("issue_flag"):
+        return {"verdict": "flag", "why": entry["issue_flag"], "jira": [], "issues": [], "at": iso(now_utc())}
+    core = {policy.norm_login(x) for x in cfg["issue_check"]["core_team"]}
+    gh_refs, jira = issue_refs(pr, cfg)
+    pr_author = pr["author"].get("login") or ""
+    issues = [s for s in (github_issue_status(r, n, pr_author, core) for r, n in gh_refs) if s]
+    if jira:
+        verdict, why = "ok", "Jira " + ", ".join(jira)
+    elif any(i["ok"] for i in issues):
+        verdict, why = "ok", "; ".join(f"{i['ref']} {i['why']}" for i in issues if i["ok"])
+    elif issues:
+        verdict, why = "flag", "; ".join(f"{i['ref']} {i['why']}" + (f" (core team activity: {', '.join(i['signals'])})" if i["signals"] else " (no core team activity on it)") for i in issues)
+    else:
+        verdict, why = "flag", "no linked GitHub or Jira issue"
+    return {"verdict": verdict, "why": why, "jira": jira, "issues": issues, "at": iso(now_utc())}
+
+
+def cmd_request_issue_link(args, cfg, st):
+    repo, number = parse_key(args.key, cfg)
+    key = key_of(repo, number)
+    run = st.require_run()
+    ledger = st.ledger()
+    live = fetch_live(repo, number)
+    _refuse_excluded(live, cfg)
+    if live["state"] != "OPEN":
+        die(f"{key} is {live['state'].lower()}")
+    entry = entry_for(ledger, key)
+    v = issue_verdict(live, cfg, entry)
+    if v["verdict"] == "ok":
+        die(f"refused: {key} already links a core-approved issue ({v['why']})")
+    if entry.get("issue_link_requested"):
+        print(f"already requested on {entry['issue_link_requested']['at'][:10]}; nothing sent")
+        return
+    _check_body(args.body_file, live, cfg)
+    gh(["pr", "comment", str(number), "--repo", repo, "--body-file", args.body_file], retries=1)
+    entry["issue_link_requested"] = {"run": run["id"], "at": iso(now_utc()), "why": v["why"]}
+    history(entry, run, f"asked the author to link a core-approved issue: {v['why']}")
+    rec = rec_for(run, key)
+    rec["issue_check"] = v
+    rec.setdefault("posted", []).append("issue-link-request")
+    st.save_ledger(ledger)
+    st.save_run(run)
+    print(f"asked for an issue link on {key}")
+
+
 def cmd_issue_check(args, cfg, st):
     run = st.require_run()
     inv = st.inventory(run)
     ledger = st.ledger()
     ic = cfg["issue_check"]
-    core = {policy.norm_login(x) for x in ic["core_team"]}
     wanted = {key_of(*parse_key(k, cfg)) for k in args.keys} if args.keys else None
     flagged = ok = 0
     for key, pr in inv["prs"].items():
@@ -1272,22 +1336,11 @@ def cmd_issue_check(args, cfg, st):
                 or category not in ic["categories"]):
             rec.pop("issue_check", None)
             continue
-        gh_refs, jira = issue_refs(pr, cfg)
-        pr_author = pr["author"].get("login") or ""
-        issues = [s for s in (github_issue_status(r, n, pr_author, core) for r, n in gh_refs) if s]
-        if jira:
-            verdict, why = "ok", "Jira " + ", ".join(jira)
-        elif any(i["ok"] for i in issues):
-            verdict, why = "ok", "; ".join(f"{i['ref']} {i['why']}" for i in issues if i["ok"])
-        elif issues:
-            verdict, why = "flag", "; ".join(f"{i['ref']} {i['why']}" + (f" (core team activity: {', '.join(i['signals'])})" if i["signals"] else " (no core team activity on it)") for i in issues)
-        else:
-            verdict, why = "flag", "no linked GitHub or Jira issue"
-        rec["issue_check"] = {"verdict": verdict, "why": why, "jira": jira, "issues": issues, "at": iso(now_utc())}
-        flagged += verdict == "flag"
-        ok += verdict == "ok"
-        if verdict == "flag":
-            print(f"FLAG {key} ({pr_author}, {category}): {why}")
+        v = rec["issue_check"] = issue_verdict(pr, cfg, entry)
+        flagged += v["verdict"] == "flag"
+        ok += v["verdict"] == "ok"
+        if v["verdict"] == "flag":
+            print(f"FLAG {key} ({pr['author'].get('login')}, {category}): {v['why']}")
     st.save_run(run)
     print(f"issue check: {flagged} flagged, {ok} linked to an approved issue")
 
@@ -1319,7 +1372,7 @@ def cmd_report(args, cfg, st):
         "A": lambda k, p, r, e: item(k, p, r, e, [
             r.get("summary"), f"why it qualified: {r.get('why')}",
             f"merge: {r.get('merge_kind')}, {(r.get('merge_sha') or '')[:9]}" if r.get("merge_kind") in ("merged outside prs.py", "user-directed") else
-            f"merge: {r.get('merge_kind')} ({'low-risk maintenance' if r.get('category') == 'low-risk' else 'previously approved regular PR'}), {(r.get('merge_sha') or '')[:9]}",
+            f"merge: {r.get('merge_kind')} ({ {'low-risk': 'low-risk maintenance', 'major': 'previously approved big PR on a core-approved issue'}.get(r.get('category'), 'previously approved regular PR') }), {(r.get('merge_sha') or '')[:9]}",
             "bypassed branch protection: " + "; ".join(r["bypassed"]) if r.get("bypassed") else None,
             "fixes: " + "; ".join(f["summary"] for f in e.get("fixes", [])) if e.get("fixes") else None,
             f"tests: {r.get('tests')}" if r.get("tests") else None, f"CI: {r.get('ci')}"]),
@@ -1370,7 +1423,7 @@ def cmd_report(args, cfg, st):
         f"- approvals posted: {approved}",
         f"- merged: {len(buckets['A'])}",
         f"- fixed and waiting for CI: {len(buckets['D'])}",
-        f"- approved, awaiting manual merge: {len(buckets['B'])}",
+        f"- big PRs awaiting your decision (no core-approved issue): {len(buckets['B'])}",
         f"- requiring further changes: {len(buckets['C'])}",
         f"- closed: {len(buckets['E'])}",
         f"- blocked: {len(buckets['G'])}",
@@ -1494,6 +1547,7 @@ def main(argv=None):
     s.add_argument("--ci-note")
     s.add_argument("--updates", help="pkg:from:to;pkg:from:to for a person's dependency PR")
     s.add_argument("--posted", choices=["approve", "request-changes", "comment"])
+    s.add_argument("--issue-flag", help="mark the PR's issue link invalid by hand, e.g. 'OGC-123 not found in Jira'")
     s = sub.add_parser("decide")
     s.add_argument("key")
     s = sub.add_parser("review")
@@ -1524,6 +1578,9 @@ def main(argv=None):
     s.add_argument("--failed-job", action="append", required=True,
                    help="a failed Actions job URL on the current head (.../actions/runs/<id>/job/<id>)")
     s.add_argument("--comment-file", required=True)
+    s = sub.add_parser("request-issue-link")
+    s.add_argument("key")
+    s.add_argument("--body-file", required=True)
     s = sub.add_parser("issue-check")
     s.add_argument("keys", nargs="*", help="limit to these PRs; default every open non-excluded PR in the inventory")
     s = sub.add_parser("update-branch")

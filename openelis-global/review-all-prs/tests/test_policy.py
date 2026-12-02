@@ -76,7 +76,7 @@ def review(login, state, sha, at=BEFORE):
 
 
 def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="run2", open_issues=0,
-             delta=None, override=None, why=None, rules=RULES, cfg=CFG):
+             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=False, issue_link_requested=False):
     """Mirror prs.facts_for with plain data: returns (decision, hard gate blockers, category)."""
     cls = policy.classify(pr, CFG)
     category, _ = policy.apply_override(cls["category"], override, why)
@@ -95,6 +95,7 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "fixed_this_run": fixed_this_run,
         "open_issues": open_issues,
         "rules": rules,
+        "issue_ok": issue_ok,
     }
     gate = policy.merge_gate(dict(pr, ci=ci), ctx, cfg)
     hard, bypassed = policy.split_bypass(gate, category, cfg)
@@ -106,6 +107,7 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "category": category, "review": review_result, "ci": ci["state"], "approval_counts": approval["counts"],
         "fixed_this_run": fixed_this_run, "prior_fixes": prior, "open_issues": open_issues,
         "self_approved_head": self_ok, "admin_blockers": admin, "bypass": [g["text"] for g in bypassed],
+        "issue_ok": issue_ok, "issue_link_requested": issue_link_requested,
     })
     return d, [g["text"] for g in hard], category
 
@@ -207,18 +209,51 @@ class Scenarios(unittest.TestCase):
         d, gate, _ = evaluate(after_cr, fixes=[{"sha": "fix1", "run": "run2"}])
         self.assertIn("no qualifying approval from before this run", gate)
 
-    def test_03_previously_approved_major_feature_is_approved_not_merged(self):
+    def _major_feature(self, **kw):
         files = [{"path": f"frontend/src/components/x/F{i}.js"} for i in range(8)] + [
             {"path": f"src/main/java/org/openelisglobal/x/S{i}.java"} for i in range(8)
         ] + [{"path": "src/main/resources/liquibase/3.6.x.x/040-x.xml"}]
-        pr = make_pr(title="feat(storage): box view for sample storage", files=files, changedFiles=len(files),
-                     additions=900, deletions=50, reviews=[review("kakumba", "APPROVED", "sha2")],
-                     reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
+        return make_pr(title="feat(storage): box view for sample storage", files=files, changedFiles=len(files),
+                       additions=900, deletions=50, **kw)
+
+    def test_03_major_without_approved_issue_is_approved_not_merged(self):
+        pr = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2")],
+                                 reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
         d, gate, category = evaluate(pr)
         self.assertEqual(category, "major")
-        self.assertEqual(d["bucket"], "B")
+        self.assertEqual((d["bucket"], d["actions"]), ("B", ["request-issue-link"]))
+        self.assertIn("major change without a core-approved issue: left open for your manual merge", gate)
+        d, _, _ = evaluate(pr, issue_link_requested=True)
+        self.assertEqual((d["bucket"], d["actions"]), ("B", []))
+
+    def test_03a_major_without_approved_issue_with_problems_requests_changes_and_the_link(self):
+        d, _, _ = evaluate(self._major_feature(), review_result="changes")
+        self.assertEqual((d["bucket"], d["actions"]), ("C", ["request-changes", "request-issue-link"]))
+
+    def test_03b_major_on_approved_issue_merges_like_regular(self):
+        # user, 2026-12-02: big PRs with a validated issue get their nits fixed and merge on green
+        pr = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2")],
+                                 reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
+        d, gate, category = evaluate(pr, issue_ok=True)
+        self.assertEqual((category, d["bucket"], d.get("merge_kind")), ("major", "A", "approved-major"))
+        self.assertEqual(gate, [])
+
+    def test_03c_major_on_approved_issue_needs_an_approval_from_before_the_run(self):
+        d, gate, _ = evaluate(self._major_feature(), issue_ok=True)
+        self.assertEqual((d["bucket"], d["actions"]), ("G", ["approve"]))
+        self.assertIn("no qualifying approval from before this run", gate)
+        pr = self._major_feature(reviews=[review("mozzy11", "APPROVED", "sha2", DURING)],
+                                 reviewer_permissions={"mozzy11": "admin"}, reviewDecision="APPROVED")
+        d, gate, _ = evaluate(pr, issue_ok=True)
         self.assertNotIn("merge", d["actions"])
-        self.assertIn("major change: left open for your manual merge", gate)
+
+    def test_03d_major_on_approved_issue_never_bypasses_protection(self):
+        pr = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2")],
+                                 reviewer_permissions={"kakumba": "write"}, reviewDecision="REVIEW_REQUIRED",
+                                 mergeStateStatus="BLOCKED")
+        d, gate, _ = evaluate(pr, issue_ok=True)
+        self.assertNotIn("merge", d["actions"])
+        self.assertTrue(any("BLOCKED" in g for g in gate))
 
     def test_04_new_regular_pr_is_approved_not_merged(self):
         pr = make_pr(title="feat(reports): add a site column to the export", additions=70, deletions=5)
@@ -229,7 +264,9 @@ class Scenarios(unittest.TestCase):
         self.assertIn("no qualifying approval from before this run", gate)
         big = make_pr(title="feat(reports): new export builder", additions=500, deletions=20)
         d, gate, category = evaluate(big)
-        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", ["approve"]))
+        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", ["request-issue-link"]))
+        d, gate, category = evaluate(big, issue_ok=True)
+        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "G", ["approve"]))
 
     def test_04b_approval_given_during_this_run_never_counts(self):
         pr = make_pr(reviews=[review("mozzy11", "APPROVED", "sha2", DURING)], reviewer_permissions={"mozzy11": "admin"},
