@@ -1235,6 +1235,9 @@ def cmd_merge_approved(args, cfg, st):
     keys = [key_of(*parse_key(k, cfg)) for k in args.keys] if args.keys else [
         key_of(repo, n) for repo in cfg["repos"] for n in _my_approved_open_prs(repo, me)]
     merged, skipped = [], []
+    ledger_now = st.ledger()["prs"]
+    open_run = st.open_run()
+    run_prs = (open_run or {}).get("prs") or {}
     for key in keys:
         repo, number = key.split("#")
         number = int(number)
@@ -1247,6 +1250,12 @@ def cmd_merge_approved(args, cfg, st):
         rules = branch_rules(repo, live["baseRefName"])
         ci = policy.ci_state(live["contexts"], rules["required_checks"], now_utc())
         blockers = policy.approved_merge_blockers(live, ci, cfg)
+        entry0 = ledger_now.get(key) or {}
+        category, _, _ = category_for(live, cfg, run_prs.get(key) or {}, entry0)
+        if category in cfg["issue_check"]["categories"]:
+            v = issue_verdict(live, cfg, entry0)
+            if v["verdict"] != "ok":
+                blockers.append(f"big PR without a core-approved issue ({v['why']}): the user decides")
         if blockers:
             skipped.append((key, blockers))
             print(f"{number} SKIP {'; '.join(blockers)}", flush=True)
