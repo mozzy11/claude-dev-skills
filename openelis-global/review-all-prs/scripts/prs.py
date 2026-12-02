@@ -1267,10 +1267,10 @@ def cmd_issue_check(args, cfg, st):
             continue
         rec = rec_for(run, key)
         entry = ledger["prs"].get(key) or {}
-        if rec.get("bucket") in ("A", "E") or pr["isDraft"] or policy.exclusion_reason(pr["author"], cfg):
-            continue
         category, _, _ = category_for(pr, cfg, rec, entry)
-        if category not in ic["categories"]:
+        if (rec.get("bucket") in ("A", "E") or pr["isDraft"] or policy.exclusion_reason(pr["author"], cfg)
+                or category not in ic["categories"]):
+            rec.pop("issue_check", None)
             continue
         gh_refs, jira = issue_refs(pr, cfg)
         pr_author = pr["author"].get("login") or ""
