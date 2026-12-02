@@ -922,6 +922,15 @@ mock agreed with you. Fix the code, then fix the test.
     bumped to 15.21.2 in #5203 at 16:36Z, while f7fd60a6 read 20 of 26
     compare commits, called the fix 16.3-only, built a Chrome pin and asked
     the user for a branch.)
+  - A test red on develop and every PR from someone else's merge: carry
+    the fix in this PR only when no PR for it is open (`gh pr list --state
+    open --search <TestClass>`), keep it a separate commit, and before each
+    later push run `git -C <clone> log upstream/develop -- <test file>`;
+    once develop has its own fix, drop yours at the rebase. A CONFLICTING
+    PR runs only its `pull_request_target` checks, so three green checks
+    are not a green PR; `ci-watch.py` exits 2 on it (2026-12-02, #5268: the
+    PatientResultsPdfTest fix conflicted with #5299 four hours later and
+    cost one CI and E2E cycle).
 - Distinguish *caused by this change* from pre-existing/transient; fix the
   former, document the latter. Never mark ready while a relevant check fails.
 
@@ -1015,6 +1024,13 @@ nohup "${CLAUDE_BIN:-/opt/homebrew/bin/claude}" -p "Use your review-pr skill: re
 
 - Read the submitted review and every inline thread (`gh pr view --json
   reviews,comments`, `gh api .../pulls/<n>/comments`).
+- Check each Required item on the real shape before coding it: for a schema
+  or type claim, every changeset in the same Liquibase context that touches
+  the table, in order; for a data claim, the app path that writes it. A
+  reviewer's hand-built setup can show a bug no install has; answer that one
+  with the evidence instead of a fix (2026-12-02, #5268: "tb_method_test is
+  varchar" came from setup SQL without changeset 2023092201; the cast and its
+  test shipped, then were removed: one extra CI and E2E cycle).
 - Fix every blocking finding, or reply on its thread with the concrete reason
   it does not apply — no silent dismissals. Reply to each thread saying what
   you did, and resolve only the threads you actually acted on. Resolve them

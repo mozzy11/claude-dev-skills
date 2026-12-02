@@ -120,6 +120,14 @@ them explicitly, so there is nothing to ask about here either.
      disagreement goes to whoever owns that decision, not into Required.
   3. **Can a user recover from it in the product?** If the state is fixable
      through the UI with no data lost, it is not blocking.
+  4. **Did I see it only on data or schema I built by hand?** Setup SQL,
+     planted rows or a partly replayed Liquibase context can produce a shape
+     no install has. Before Required, check that the real path makes it:
+     every changeset in that context touching the table, in order, or the
+     app's own save (2026-12-01, #5268 r5: "tb_method_test is varchar" came
+     from setup SQL that copied only the create; 2023092201 makes it numeric;
+     the author shipped a fix and a test for it, then removed both: one extra
+     CI and E2E cycle).
   **Block only for:** a regression on a shipped screen, data loss or
   corruption, a security hole, a crash, or a function that failed the live
   walk. **Never block for:** config or a helper shipped ahead of the screen
