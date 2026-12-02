@@ -1,5 +1,13 @@
 # Skill changelog
 
+## 2026-12-02 (session f7fd60a6, review-all-prs run 20261202-022854): user rules for bots, big PRs and stale PRs
+- Dependency bot PRs are never fixed; a bump that breaks the build is closed with the failed job (`prs.py close-broken-bot`). User: "dont fix dependant bots PR, if it breaks the code, just close with a reason". Closed #5265, #5260, #5184, #4751.
+- Big (major) PRs: nits are fixed by me, a change request only for a major problem (regression, wrong approach, security or data flaw). Approval and merge need a core-approved issue (Jira key, or a GitHub issue opened by or assigned by `issue_check.core_team`); `prs.py issue-check` lists the rest (report section I). Without one: fix the nits, never approve (`prs.py review` refuses), never merge (`merge` and `merge-approved` refuse), report it to the user.
+- Never post anything on a PR about its issue link or core-team approval. I had posted 15 such comments after misreading the user; all were deleted at the user's request and `request-issue-link` was removed.
+- Stale PRs: author inactive over 90 days and merge conflicts → `prs.py stale` lists, `prs.py close-stale` re-checks live and closes with a standard comment. Replaces "never close for inactivity". Closed #3021, #3823, #3884, #3895, #4010, #4028.
+- Agaba-derrick counts as core team for issue approval only (user).
+- Memory: feedback_dependency_bot_prs_close_not_fix, feedback_big_prs_need_approved_issue, feedback_close_stale_conflicting_prs (new); feedback_small_prs_fix_and_approve and feedback_review_all_prs_no_bypass point at the big-PR rule.
+
 ## 2026-12-02 retro of a15c5d6b (review-pr self-review of #5308) and the permission log
 - review-pr §3 shared-stack note: `git show "${R}:<path>"` with braces. The old line said quoting was enough; `git show "$R:frontend/..."` failed five times as `pr-5308ontend`. Memory project_zsh_no_word_split_reset_trap records the recurrence.
 - review-pr §3 frontend tests: a lint recipe for a few changed files (`node_modules/.bin/eslint -c <repo>/frontend/eslint.config.js --max-warnings=0 <absolute paths>`); `npm --prefix frontend exec eslint` found no files from the caller's cwd.

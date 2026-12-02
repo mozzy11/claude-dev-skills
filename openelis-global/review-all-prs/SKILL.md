@@ -95,7 +95,9 @@ the report for the user.
      own latest decisive review (thread replies are COMMENTED and do not
      count) approves the current head, with every check green, no other
      change request, no open thread and GitHub CLEAN; no update-branch and
-     no `--admin` between merges. For each SKIP, act on the reason: a moved
+     no `--admin` between merges. It skips a big PR without a
+     core-approved issue even when it carries an approval (#5231 was
+     approved before that rule existed; the user decides on those). For each SKIP, act on the reason: a moved
      head gets the new commits reviewed, a thread the code already
      addresses gets a reply and resolve, then rerun the command for those
      keys. Report every PR not merged with its reason.
