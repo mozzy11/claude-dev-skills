@@ -76,7 +76,7 @@ def review(login, state, sha, at=BEFORE):
 
 
 def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="run2", open_issues=0,
-             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=False, issue_link_requested=False):
+             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=False):
     """Mirror prs.facts_for with plain data: returns (decision, hard gate blockers, category)."""
     cls = policy.classify(pr, CFG)
     category, _ = policy.apply_override(cls["category"], override, why)
@@ -107,7 +107,7 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "category": category, "review": review_result, "ci": ci["state"], "approval_counts": approval["counts"],
         "fixed_this_run": fixed_this_run, "prior_fixes": prior, "open_issues": open_issues,
         "self_approved_head": self_ok, "admin_blockers": admin, "bypass": [g["text"] for g in bypassed],
-        "issue_ok": issue_ok, "issue_link_requested": issue_link_requested,
+        "issue_ok": issue_ok,
     })
     return d, [g["text"] for g in hard], category
 
@@ -221,14 +221,15 @@ class Scenarios(unittest.TestCase):
                                  reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
         d, gate, category = evaluate(pr)
         self.assertEqual(category, "major")
-        self.assertEqual((d["bucket"], d["actions"]), ("B", ["request-issue-link"]))
+        self.assertEqual((d["bucket"], d["actions"]), ("B", ["approve"]))
         self.assertIn("major change without a core-approved issue: left open for your manual merge", gate)
-        d, _, _ = evaluate(pr, issue_link_requested=True)
-        self.assertEqual((d["bucket"], d["actions"]), ("B", []))
 
-    def test_03a_major_without_approved_issue_with_problems_requests_changes_and_the_link(self):
-        d, _, _ = evaluate(self._major_feature(), review_result="changes")
-        self.assertEqual((d["bucket"], d["actions"]), ("C", ["request-changes", "request-issue-link"]))
+    def test_03a_major_without_approved_issue_never_gets_an_issue_comment(self):
+        # user, 2026-12-02: never comment on a PR about its issue; only tell the user
+        for result in ("clean", "changes", "waiting-on-author"):
+            d, _, _ = evaluate(self._major_feature(), review_result=result)
+            self.assertFalse(any("issue" in a for a in d["actions"]), (result, d["actions"]))
+            self.assertNotIn("merge", d["actions"])
 
     def test_03b_major_on_approved_issue_merges_like_regular(self):
         # user, 2026-12-02: big PRs with a validated issue get their nits fixed and merge on green
@@ -264,7 +265,7 @@ class Scenarios(unittest.TestCase):
         self.assertIn("no qualifying approval from before this run", gate)
         big = make_pr(title="feat(reports): new export builder", additions=500, deletions=20)
         d, gate, category = evaluate(big)
-        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", ["request-issue-link"]))
+        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", ["approve"]))
         d, gate, category = evaluate(big, issue_ok=True)
         self.assertEqual((category, d["bucket"], d["actions"]), ("major", "G", ["approve"]))
 

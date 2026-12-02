@@ -17,7 +17,7 @@ from datetime import datetime
 
 BUCKETS = {
     "A": "Successfully merged",
-    "B": "Big PRs awaiting your decision (no core-approved issue; reviewed, not approved)",
+    "B": "Big PRs awaiting your decision (no core-approved issue; reviewed and approved, never merged here)",
     "C": "Awaiting further changes",
     "D": "Fixed and waiting for CI (re-evaluated on the next run)",
     "E": "Closed as outdated or superseded",
@@ -618,10 +618,10 @@ def decide(f: dict) -> dict:
        failing | none), approval_counts, fixed_this_run, prior_fixes,
        open_issues, self_approved_head, admin_blockers [text], issue_ok (a major
        PR links a Jira key or a GitHub issue the core team opened or assigned)
-    actions: approve, request-changes, request-issue-link, merge, wait-ci (in order)
-    A big PR without a core-approved issue is never approved or merged (user,
-    2026-12-02): it is reviewed, the author is asked once to link an issue,
-    and the user decides (B).
+    actions: approve, request-changes, merge, wait-ci (in order)
+    A big PR without a core-approved issue is reviewed, fixed and approved like
+    any other, but never merged: it goes to B and the user decides (user,
+    2026-12-02). Nothing is ever posted on the PR about its issue.
     """
 
     def out(bucket, actions, why, **extra):
@@ -637,16 +637,12 @@ def decide(f: dict) -> dict:
         return out("G", [], "draft: the author has not marked it ready")
     review = f.get("review") or "not-reviewed"
     category = f.get("category")
-    unvalidated = category == "major" and not f.get("issue_ok")
-    link = ["request-issue-link"] if unvalidated and not f.get("issue_link_requested") else []
     if review == "not-reviewed":
         return out("N", [], "not reviewed in this run; the next run continues from the ledger")
     if review == "waiting-on-author":
-        return out("C", link, "waiting on the author: the requested changes have not been pushed")
+        return out("C", [], "waiting on the author: the requested changes have not been pushed")
     if review == "changes":
-        return out("C", ["request-changes"] + link, "the review found issues the author must address")
-    if unvalidated:
-        return out("B", link, "big PR without a core-approved issue: reviewed, never approved or merged by this skill; you decide")
+        return out("C", ["request-changes"], "the review found issues the author must address")
 
     ci = f.get("ci") or "none"
     admin = f.get("admin_blockers") or []
@@ -687,5 +683,17 @@ def decide(f: dict) -> dict:
         if category == "major":
             why = "big PR on a core-approved issue; " + why
         return out("A", approve + ["merge"], why, merge_kind=kind)
+
+    if category == "major":
+        if review == "fixed":
+            return out("G", ["wait-ci"], "minor fixes pushed in this run: approve once CI is green")
+        if ci == "failing":
+            return out("G", [], "required checks failing")
+        if ci in ("pending", "none"):
+            return out("G", ["wait-ci"] if ci == "pending" else [], "required checks still running" if ci == "pending" else "no CI ran on the head")
+        hard = [a for a in admin if "conflict" in a or "targets" in a]
+        if hard:
+            return out("G", [], "; ".join(hard))
+        return out("B", approve, "big PR without a core-approved issue: approved, never merged by this skill; you decide")
 
     return out("G", [], f"unknown category {category!r}")

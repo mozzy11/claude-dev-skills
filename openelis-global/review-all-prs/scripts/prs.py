@@ -14,7 +14,6 @@
     python3 -I prs.py close <key> --why TEXT --evidence URL [--evidence URL] --salvage TEXT --comment-file F
     python3 -I prs.py close-broken-bot <key> --why TEXT --failed-job URL [--failed-job URL] --comment-file F
     python3 -I prs.py issue-check [<key> ...]
-    python3 -I prs.py request-issue-link <key> --body-file F
     python3 -I prs.py update-branch <key>
     python3 -I prs.py approve-runs <key>
     python3 -I prs.py wait-ci <key> [<key> ...] [--minutes N]
@@ -511,7 +510,6 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
         "admin_blockers": admin,
         "bypass": [g["text"] for g in bypassed],
         "issue_ok": issue_ok,
-        "issue_link_requested": bool(entry.get("issue_link_requested")),
     })
     return {
         "key": key, "category": category, "classification": cls, "override_note": note, "issue": issue,
@@ -868,14 +866,6 @@ def cmd_review(args, cfg, st):
     if args.sha and args.sha != live["headRefOid"]:
         die(f"refused: the head is now {live['headRefOid'][:9]}, not {args.sha[:9]}; review the new commits first")
     state = {"approve": "APPROVED", "request-changes": "CHANGES_REQUESTED", "comment": "COMMENTED"}[args.event]
-    if args.event == "approve":
-        entry0 = ledger["prs"].get(key) or {}
-        category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
-        if category in cfg["issue_check"]["categories"]:
-            v = issue_verdict(live, cfg, entry0)
-            if v["verdict"] != "ok":
-                die(f"refused: a big PR without a core-approved issue is never approved ({v['why']}); "
-                    "post the review as a comment and `prs.py request-issue-link`")
     me = policy.norm_login(cfg["self_login"])
     dup = [
         r for r in live["reviews"]
@@ -1291,34 +1281,6 @@ def issue_verdict(pr: dict, cfg: dict, entry: dict | None = None) -> dict:
     return {"verdict": verdict, "why": why, "jira": jira, "issues": issues, "at": iso(now_utc())}
 
 
-def cmd_request_issue_link(args, cfg, st):
-    repo, number = parse_key(args.key, cfg)
-    key = key_of(repo, number)
-    run = st.require_run()
-    ledger = st.ledger()
-    live = fetch_live(repo, number)
-    _refuse_excluded(live, cfg)
-    if live["state"] != "OPEN":
-        die(f"{key} is {live['state'].lower()}")
-    entry = entry_for(ledger, key)
-    v = issue_verdict(live, cfg, entry)
-    if v["verdict"] == "ok":
-        die(f"refused: {key} already links a core-approved issue ({v['why']})")
-    if entry.get("issue_link_requested"):
-        print(f"already requested on {entry['issue_link_requested']['at'][:10]}; nothing sent")
-        return
-    _check_body(args.body_file, live, cfg)
-    gh(["pr", "comment", str(number), "--repo", repo, "--body-file", args.body_file], retries=1)
-    entry["issue_link_requested"] = {"run": run["id"], "at": iso(now_utc()), "why": v["why"]}
-    history(entry, run, f"asked the author to link a core-approved issue: {v['why']}")
-    rec = rec_for(run, key)
-    rec["issue_check"] = v
-    rec.setdefault("posted", []).append("issue-link-request")
-    st.save_ledger(ledger)
-    st.save_run(run)
-    print(f"asked for an issue link on {key}")
-
-
 def cmd_issue_check(args, cfg, st):
     run = st.require_run()
     inv = st.inventory(run)
@@ -1578,9 +1540,6 @@ def main(argv=None):
     s.add_argument("--failed-job", action="append", required=True,
                    help="a failed Actions job URL on the current head (.../actions/runs/<id>/job/<id>)")
     s.add_argument("--comment-file", required=True)
-    s = sub.add_parser("request-issue-link")
-    s.add_argument("key")
-    s.add_argument("--body-file", required=True)
     s = sub.add_parser("issue-check")
     s.add_argument("keys", nargs="*", help="limit to these PRs; default every open non-excluded PR in the inventory")
     s = sub.add_parser("update-branch")
