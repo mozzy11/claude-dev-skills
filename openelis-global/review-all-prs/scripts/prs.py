@@ -13,6 +13,7 @@
     python3 -I prs.py merge-approved [<key> ...] [--dry-run]
     python3 -I prs.py close <key> --why TEXT --evidence URL [--evidence URL] --salvage TEXT --comment-file F
     python3 -I prs.py close-broken-bot <key> --why TEXT --failed-job URL [--failed-job URL] --comment-file F
+    python3 -I prs.py issue-check [<key> ...]
     python3 -I prs.py update-branch <key>
     python3 -I prs.py approve-runs <key>
     python3 -I prs.py wait-ci <key> [<key> ...] [--minutes N]
@@ -1201,6 +1202,96 @@ def cmd_wait_ci(args, cfg, st):
         time.sleep(60)
 
 
+GH_ISSUE_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)")
+GH_ISSUE_REF = re.compile(r"(?<![\w/#&])(?:([\w.-]+/[\w.-]+))?#(\d+)\b")
+JIRA_URL = re.compile(r"https://[\w.-]+\.atlassian\.net/browse/([A-Z][A-Z0-9]+-\d+)")
+
+
+def issue_refs(pr: dict, cfg: dict) -> tuple[list[tuple[str, int]], list[str]]:
+    text = f"{pr['title']}\n{pr['body']}"
+    gh_refs: dict[tuple[str, int], None] = {}
+    for i in pr.get("closing_issues") or []:
+        m = GH_ISSUE_URL.match(i.get("url") or "")
+        if m:
+            gh_refs[(m.group(1), int(m.group(2)))] = None
+    for m in GH_ISSUE_URL.finditer(text):
+        gh_refs[(m.group(1), int(m.group(2)))] = None
+    for m in GH_ISSUE_REF.finditer(GH_ISSUE_URL.sub(" ", text)):
+        gh_refs[(m.group(1) or pr["repo"], int(m.group(2)))] = None
+    jira_re = re.compile(cfg["issue_check"]["jira_key_regex"], re.I)
+    jira = {k.upper() for t in (text, pr.get("headRefName") or "") for k in jira_re.findall(t)}
+    jira |= {m.group(1) for m in JIRA_URL.finditer(text)}
+    return list(gh_refs), sorted(jira)
+
+
+def github_issue_status(repo: str, number: int, pr_author: str, core: set[str]) -> dict | None:
+    data = rest(f"repos/{repo}/issues/{number}", check=False) or {}
+    if not data or data.get("pull_request"):
+        return None
+    author = (data.get("user") or {}).get("login") or "ghost"
+    out = {"ref": f"{repo}#{number}", "url": data.get("html_url"), "title": data.get("title"),
+           "state": data.get("state"), "author": author, "signals": []}
+    if policy.norm_login(author) in core:
+        out.update(ok=True, why=f"opened by core team ({author})")
+        return out
+    for ev in rest(f"repos/{repo}/issues/{number}/events?per_page=100", check=False) or []:
+        actor = policy.norm_login((ev.get("actor") or {}).get("login"))
+        if actor not in core:
+            continue
+        if ev.get("event") == "assigned":
+            assignee = (ev.get("assignee") or {}).get("login") or ""
+            if policy.norm_login(assignee) == policy.norm_login(pr_author):
+                out.update(ok=True, why=f"opened by {author}; assigned to {assignee} by {actor}")
+                return out
+            out["signals"].append(f"assigned to {assignee} by {actor}")
+        elif ev.get("event") == "labeled":
+            out["signals"].append(f"labeled '{(ev.get('label') or {}).get('name')}' by {actor}")
+    for c in rest(f"repos/{repo}/issues/{number}/comments?per_page=100", check=False) or []:
+        who = (c.get("user") or {}).get("login") or ""
+        if policy.norm_login(who) in core:
+            out["signals"].append(f"comment by {who} on {(c.get('created_at') or '')[:10]}")
+    out.update(ok=False, why=f"opened by {author}, not core team; not assigned to the PR author by core team")
+    return out
+
+
+def cmd_issue_check(args, cfg, st):
+    run = st.require_run()
+    inv = st.inventory(run)
+    ledger = st.ledger()
+    ic = cfg["issue_check"]
+    core = {policy.norm_login(x) for x in ic["core_team"]}
+    wanted = {key_of(*parse_key(k, cfg)) for k in args.keys} if args.keys else None
+    flagged = ok = 0
+    for key, pr in inv["prs"].items():
+        if wanted is not None and key not in wanted:
+            continue
+        rec = rec_for(run, key)
+        entry = ledger["prs"].get(key) or {}
+        if rec.get("bucket") in ("A", "E") or pr["isDraft"] or policy.exclusion_reason(pr["author"], cfg):
+            continue
+        category, _, _ = category_for(pr, cfg, rec, entry)
+        if category not in ic["categories"]:
+            continue
+        gh_refs, jira = issue_refs(pr, cfg)
+        pr_author = pr["author"].get("login") or ""
+        issues = [s for s in (github_issue_status(r, n, pr_author, core) for r, n in gh_refs) if s]
+        if jira:
+            verdict, why = "ok", "Jira " + ", ".join(jira)
+        elif any(i["ok"] for i in issues):
+            verdict, why = "ok", "; ".join(f"{i['ref']} {i['why']}" for i in issues if i["ok"])
+        elif issues:
+            verdict, why = "flag", "; ".join(f"{i['ref']} {i['why']}" + (f" (core team activity: {', '.join(i['signals'])})" if i["signals"] else " (no core team activity on it)") for i in issues)
+        else:
+            verdict, why = "flag", "no linked GitHub or Jira issue"
+        rec["issue_check"] = {"verdict": verdict, "why": why, "jira": jira, "issues": issues, "at": iso(now_utc())}
+        flagged += verdict == "flag"
+        ok += verdict == "ok"
+        if verdict == "flag":
+            print(f"FLAG {key} ({pr_author}, {category}): {why}")
+    st.save_run(run)
+    print(f"issue check: {flagged} flagged, {ok} linked to an approved issue")
+
+
 def cmd_report(args, cfg, st):
     run = st.require_run()
     inv = st.inventory(run)
@@ -1260,6 +1351,17 @@ def cmd_report(args, cfg, st):
         for k, p, r, e in sorted(rows, key=lambda x: x[0]):
             lines += sec[b](k, p, r, e)
         lines.append("")
+    flagged = sorted((k, inv["prs"][k], r) for k, r in run["prs"].items()
+                     if (r.get("issue_check") or {}).get("verdict") == "flag" and k in inv["prs"]
+                     and r.get("bucket") not in ("A", "E"))
+    lines += [f"## I. Big PRs for you to validate: issue link ({len(flagged)})", "",
+              "Reviewed as usual; listed because they have no linked issue, or the GitHub issue was not opened"
+              " by the core team or assigned to the PR author by the core team (`prs.py issue-check`).", ""]
+    for k, p, r in flagged:
+        lines += item(k, p, r, {}, [r["issue_check"]["why"], f"review state: {r.get('bucket') or 'N'}"])
+    if not flagged:
+        lines.append("None." if any("issue_check" in r for r in run["prs"].values()) else "Not checked: run `prs.py issue-check`.")
+    lines.append("")
     lines += [
         "## H. Overall summary", "",
         f"- inspected: {inspected}",
@@ -1273,6 +1375,7 @@ def cmd_report(args, cfg, st):
         f"- closed: {len(buckets['E'])}",
         f"- blocked: {len(buckets['G'])}",
         f"- not processed in this run: {len(buckets['N'])}",
+        f"- big PRs flagged for issue validation (I): {len(flagged)}",
         f"- check: A+B+C+D+E+F+G+N = {total} {'=' if total == inspected else '!='} inspected {inspected}",
     ]
     text = "\n".join(lines) + "\n"
@@ -1421,6 +1524,8 @@ def main(argv=None):
     s.add_argument("--failed-job", action="append", required=True,
                    help="a failed Actions job URL on the current head (.../actions/runs/<id>/job/<id>)")
     s.add_argument("--comment-file", required=True)
+    s = sub.add_parser("issue-check")
+    s.add_argument("keys", nargs="*", help="limit to these PRs; default every open non-excluded PR in the inventory")
     s = sub.add_parser("update-branch")
     s.add_argument("key")
     s = sub.add_parser("approve-runs")

@@ -551,14 +551,32 @@ notice ends the wait. Then for each key:
 ## 7. Report and close the run
 
 ```
-prs.py reconcile  # records PRs you merged outside prs.py (merge loops, by hand) as A in the run and ledger
-prs.py report     # sections A to H from the run records, written to reports/<id>.md
-prs.py run-end    # stores each PR's state in the ledger for the next run
+prs.py reconcile    # records PRs you merged outside prs.py (merge loops, by hand) as A in the run and ledger
+prs.py issue-check  # flags big PRs without an approved issue (section I)
+prs.py report       # sections A to I from the run records, written to reports/<id>.md
+prs.py run-end      # stores each PR's state in the ledger for the next run
 ```
 
 - Always `reconcile` first: a merge loop's `gh pr merge` never reaches the
   ledger, and without it the report counted 9 merges where GitHub showed
   57 (2026-12-02, run 20261130-041750).
+- **Issue link check for big PRs** (user, 2026-12-02: "every other PR must
+  have a link to the issue being worked on ... created or at least approved
+  by a core team member ... review the PR as usual and let me know so that
+  I validate"). It applies to `major` PRs only (big features and large
+  fixes); small and low-risk PRs are exempt and keep their fix-and-merge
+  path. It is **only a flag**: review, approve, fix and merge exactly as
+  before, never comment on the PR about it, never hold a review for it.
+  `issue-check` reads GitHub's linked issues, issue URLs and `#n`
+  references in the title and body (a `#n` that is a PR is ignored), and
+  Jira keys in the title, body or branch. A PR is fine when it names a
+  Jira key or a GitHub issue opened by `issue_check.core_team` (config) or
+  assigned to the PR author by one of them; otherwise it is flagged with
+  the reason and any core team activity on the issue (a label, a comment)
+  for the user to judge. Look up each Jira key it accepts with the
+  Atlassian tools (`getJiraIssue`); a key that does not exist goes into I
+  by hand as "Jira key not found". The final message lists section I in
+  full: link, author, and the reason, one line each.
 
 - `report` exits 5 if the buckets do not add up to the PRs inspected. Fix
   the records (a PR without `decide` lands in N); never edit the numbers.
@@ -570,7 +588,9 @@ prs.py run-end    # stores each PR's state in the ledger for the next run
 - Final message (be direct): one line with the counts (merged,
   awaiting your merge, waiting for CI, changes requested, closed, blocked).
   Then the B list (each PR one line: link, what it does, why manual), the
-  G items that need the user's decision, and the report path.
+  G items that need the user's decision, the I list (big PRs to validate:
+  no issue, or an issue the core team did not open or assign), and the
+  report path.
 
 ## 8. Teardown and retro
 
