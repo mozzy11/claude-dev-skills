@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-03 retro of 0bcb94e0 (review-pr #5392, in-session)
+- review-pr §0: "one browser call per tool block" raised from §3 into the ground rules. It had been broken four times (#4799, #5007, #4858, and now #5392, where navigate, click, fill and click in one block pressed Generate on an empty form). A target that answers "does not match any elements" is not re-sent (the same `role=dialog` snapshot failed five times).
+- review-pr walk cleanup: `claude-work/bin/session-cleanup.sh` now deletes the `.playwright-mcp` files the session's transcript names. The skill no longer sweeps by time, since a parallel session writes there too, and never with a Bash `rm` loop, whose variable target raised the only permission prompt of the session in bypass mode. This session's log line was cleared; a4efc26c's four lines are left for its own retro (still running).
+- Memory hub_walks: lab-number format walks (site_information keys, by-lab-number lookup only finds the current format, compare by patient, curl re-login after a restart).
+- Kept: the evidence rule caught an unproven claim in the draft (a Results-made referral keeping its range), which was dropped before posting.
+
 ## 2026-12-03 retro of dbe887ad (tail after 2026-11-30T18:40Z, ended), 2ebcd288 (tail after 2026-12-02T02:11Z, ended), 6c7daba9, dfb034e7; a15c5d6b dropped (retro on 2026-12-02)
 - resolve-issue, resolve-by-criteria, review-pr teardown: a user-requested teardown covers the shared stack once no peer session uses it; run `scripts/dev-stack down --volumes --yes` yourself. dbe887ad: "tear down all your session stuff" ended with the command handed to the user, who then had to say "please tear down all containers".
 - resolve-issue final summary, resolve-by-criteria final report: every ticket and PR named is a link (2ebcd288: "OGC-1738" alone drew "sorry where is the follow up ??").

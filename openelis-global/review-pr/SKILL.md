@@ -101,6 +101,13 @@ them explicitly, so there is nothing to ask about here either.
   (2026-11-17, #5110). Take the pid from `pgrep -f` in a separate call,
   never inside the loop: the waiter's own `zsh -c` line matches and it
   never exits (2026-11-26, #5202, again despite the memory).
+- **One browser call per tool block, always.** Calls in one block run back
+  to back without waiting for the page, and a failed one does not stop the
+  next. This rule sat only in §3 and was broken four times (#4799, #5007,
+  #4858; 2026-12-03, #5392: navigate, click, fill and click in one block
+  pressed Generate on an empty form). A target that answers "does not match
+  any elements" is not sent again: find it with `browser_find` or a fresh
+  snapshot (#5392: the same `role=dialog` snapshot failed five times).
 - **A person wrote this code, and you are reviewing it, not grading it**
   (user instruction, 2026-09-21). The author is a colleague who has already
   thought about most of what you are about to notice — often a community
@@ -683,11 +690,7 @@ Run these before reading logic:
     `browser_take_screenshot`): log in with the `.env` test credentials and
     walk every row, one action at a time (snapshot, act, snapshot, compare
     with the expected result), never chaining actions and checking only the
-    end state. Never put two browser calls in one tool block: they run back
-    to back without waiting, and one that fails does not stop the next (on
-    #5007, 2026-11-10, Save ran after a failed type and stored a half-filled
-    row); on #4799 (2026-10-21) a Print click raced
-    the page load and an Edit/fill/Save trio all missed; on #4858 a Batches
+    end state. One browser call per tool block (§0); on #4858 a Batches
     tab click right after `browser_navigate` missed four times, so take a
     snapshot scoped with `target` (a tab panel, a `data-testid` tile) after
     each navigation and click by its refs: a full-page snapshot of a
@@ -718,10 +721,13 @@ Run these before reading logic:
     #4728) and check where it landed: the MCP's root follows the session's
     cwd, so from the product checkout the PNG and the page/console files
     land in the repo root and its `.playwright-mcp` (#4831, 2026-10-26);
-    move them to `claude-work` and delete this session's files before the
-    review is posted, selected by time (`find -newermt <session start>`),
-    never by a name glob: other sessions leave files there too (#5016,
-    2026-11-11: `LH-*.pdf` swept up three of the author's certificates).
+    move what you keep to `claude-work`. `session-cleanup.sh` deletes the
+    `.playwright-mcp` files this session's transcript names; never sweep
+    them by a name glob or by time, since a parallel session writes there
+    too (#5016, 2026-11-11: `LH-*.pdf` swept up three of the author's
+    certificates), and never with an `rm` loop in Bash (a variable `rm`
+    target prompted even in bypass mode, #5392). Repo-root PNGs are still
+    yours to delete by name.
     Never pass `filename` to `browser_snapshot` (#4769).
   - **Regression matrix, on every live-tested PR** (user instruction,
     2026-09-26: as much live UI testing through the Playwright MCP as
