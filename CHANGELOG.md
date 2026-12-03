@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-12-04 retro of e045c47b, f9fe0885 (headless review-pr #5404 r1, r2) and 01a76b32 (tail after 2026-12-03T17:02Z)
+- review-pr §3 walk: leave a dirty form through `browser_run_code_unsafe` with `page.once('dialog', d => d.accept())` before `page.goto`, never a plain `browser_navigate`, which waits the full 60 s on the beforeunload dialog. Both #5404 rounds hit it six times (order entry, batch entry setup), about six minutes; the old line only named the recovery.
+- No other change: neither review was corrected (r2's threads were fixed by the author and #5404 merged); the 01a76b32 tail was the known en_US PatientResultsPdfTest failure (hub_backend_tests).
+- Permission log: a4efc26c's five lines stay for its own retro (still running).
+
 ## 2026-12-03 retro of 01a76b32 (review-pr #5392 r2, in-session)
 - review-pr §1 re-review: when the fixes span several files, revert them in a second compiled copy with exact-once text reverts and run the new tests beside the head run; nothing to restore, and every fix needs a red case (#5392 r2: 16 of 30 red, at least one per fix, 14 controls).
 - review-pr §3: a `-Dtest=` subset names its classes. The package pattern `**/common/provider/validation/*Test` pulled a plain unit test that poisoned `DateUtil` for the fork, and the Spring classes after it failed with NoClassDefFoundError; one 25-minute rerun.

@@ -704,8 +704,12 @@ Run these before reading logic:
     snapshot scoped with `target` (a tab panel, a `data-testid` tile) after
     each navigation and click by its refs: a full-page snapshot of a
     93-row table cost thousands of tokens per step. Leaving a form with
-    unsaved edits (the environmental order editor) raises `beforeunload`
-    and `browser_navigate` hangs 60 s: call `browser_handle_dialog` (#5025).
+    unsaved edits (any order entry form, the batch entry setup) raises
+    `beforeunload`, and `browser_navigate` waits the full 60 s before
+    `browser_handle_dialog` can answer it (#5025; 2026-12-03, #5404 r1 and
+    r2: six such waits). Leave a dirty form with `browser_run_code_unsafe`
+    that calls `page.once('dialog', d => d.accept())` before `page.goto`,
+    and read the new page in the next call, never by re-running (hub_walks).
     Results entry saves one row per Save button, each with its own
     e-signature; a row left unsaved is not a dropped save. Seed setup data
     (orders, results) with a scratch spec instead: a config in the
