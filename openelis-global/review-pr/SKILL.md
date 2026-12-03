@@ -248,7 +248,12 @@ them explicitly, so there is nothing to ask about here either.
   target raised a permission prompt in bypass mode on #5156 r2,
   2026-11-23; confirm the restore with `git -C <repo> show <head>:<file> |
   cmp - <file>`: `git diff --no-index <(git show ...)` fails with "cannot
-  hash /dev/fd/12", #5202 r3 and r6, 2026-11-30), and walk the fixed rows
+  hash /dev/fd/12", #5202 r3 and r6, 2026-11-30). When the fixes span
+  several files, revert them in a second copy instead (`rsync -a` of the
+  compiled iso copy, then a script that applies each revert only if its text
+  matches exactly once) and run the new tests there beside the head run:
+  nothing to restore, and every fix needs at least one red case (#5392 r2,
+  2026-12-03: 16 of 30 red, at least one per fix, the rest controls). Walk the fixed rows
   plus every lane the fix's shared code reaches (#5127 r2, 2026-11-18: all
   7 new tests failed on the old files; the `OrderContext` fix reached the
   clinical and vector lanes, walked clean).
@@ -302,7 +307,11 @@ Run these before reading logic:
   copy** via `claude-work/bin/iso-suite.sh <repo> <sha> <copy> <log>` (never
   in-repo: IDE rebuilds corrupt `target/`; never a `cd <copy> && mvn` chain;
   a single `-Dtest=` class too: `mvn -f <copy>/pom.xml`, 2026-11-17 #5103 ran
-  one in the shared checkout),
+  one in the shared checkout; a `-Dtest=` subset names its classes, since the
+  package pattern `**/common/provider/validation/*Test` pulled a plain unit
+  test that loaded `DateUtil` with no Spring context, and the Spring classes
+  after it failed with NoClassDefFoundError: #5392 r2, 2026-12-03, one
+  25-minute rerun),
   and the frontend suite with `npm --prefix frontend run test`. `<repo>` is
   always the main checkout with the PR fetched as a ref
   (`git fetch upstream pull/N/head:pr-N`), never a fork clone made for

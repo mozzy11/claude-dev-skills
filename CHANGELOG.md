@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-12-03 retro of 01a76b32 (review-pr #5392 r2, in-session)
+- review-pr §1 re-review: when the fixes span several files, revert them in a second compiled copy with exact-once text reverts and run the new tests beside the head run; nothing to restore, and every fix needs a red case (#5392 r2: 16 of 30 red, at least one per fix, 14 controls).
+- review-pr §3: a `-Dtest=` subset names its classes. The package pattern `**/common/provider/validation/*Test` pulled a plain unit test that poisoned `DateUtil` for the fork, and the Spring classes after it failed with NoClassDefFoundError; one 25-minute rerun.
+- Memory: new project_dateutil_poisoned_by_plain_test (indexed in hub_backend_tests); hub_walks lab-number line corrected (the Admin Lab Number page applies the format at once, no restart) and given the TB patient report's ReportPrint-only check.
+- Kept: the evidence rule held the package line to the four packages that had finished; the posted body named only those, with CI's shards for the rest.
+- Permission log: a4efc26c's four lines stay for its own retro (still running).
+
 ## 2026-12-03 retro of 0bcb94e0 (review-pr #5392, in-session)
 - review-pr §0: "one browser call per tool block" raised from §3 into the ground rules. It had been broken four times (#4799, #5007, #4858, and now #5392, where navigate, click, fill and click in one block pressed Generate on an empty form). A target that answers "does not match any elements" is not re-sent (the same `role=dialog` snapshot failed five times).
 - review-pr walk cleanup: `claude-work/bin/session-cleanup.sh` now deletes the `.playwright-mcp` files the session's transcript names. The skill no longer sweeps by time, since a parallel session writes there too, and never with a Bash `rm` loop, whose variable target raised the only permission prompt of the session in bypass mode. This session's log line was cleared; a4efc26c's four lines are left for its own retro (still running).
