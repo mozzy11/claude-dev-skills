@@ -29,7 +29,11 @@ the report for the user.
 - `prs.py` below means
   `python3 -I /Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/prs.py`;
   write it out in full in every command (a variable in a command can raise
-  a permission prompt in bypass mode).
+  a permission prompt in bypass mode). The same goes for scratch work: `gh`
+  with `--repo` needs no `cd`, and a cleanup `rm -rf` goes in its own call;
+  a lockfile check uses literal paths (`npm --prefix <literal dir> install
+  --package-lock-only`), never `S=...; D=$S/...; cp ... $D` (both 2026-12-02
+  permission-log entries, f7fd60a6).
 - State (durable, not the scratchpad):
   `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs/`
   with `ledger.json` (every PR this skill touched, across runs),

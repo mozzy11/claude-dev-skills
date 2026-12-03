@@ -1186,7 +1186,13 @@ session started is removed once the work is done (user instruction, 2026-10-12):
   images and done testing, clean them up not to eat our space", "please dont
   forget to clear containers and images after testing the integrations").
 - Never tear down the shared `openelisglobal-*` stack or another session's
-  project; restart any shared container you stopped for memory.
+  project; restart any shared container you stopped for memory. Exception:
+  when the user asks for a teardown, ask the peer sessions (SendMessage),
+  and when none is using the shared stack run `scripts/dev-stack down
+  --volumes --yes` yourself; never hand the user the command (2026-12-03,
+  dbe887ad: "tear down all your session stuff" left the stack with a
+  command for the user, who then had to say "please tear down all
+  containers").
 - Report the teardown in the final summary (projects removed, containers
   left = 0, free disk).
 - **After every merge, bring the user's own checkout along**: when the work
@@ -1214,7 +1220,9 @@ session started is removed once the work is done (user instruction, 2026-10-12):
   it??" after the light-install section sat low on the Configure page)
 - Stack: torn down (pipeline merged), or the URL + login of the stack left
   running for the user's manual validation, torn down after they merge
-- Blockers, unverified items, follow-ups
+- Blockers, unverified items, follow-ups; every ticket and PR named here is
+  a link (2026-12-02, 2ebcd288: "OGC-1738" alone drew "where is the follow
+  up ??")
 
 ## Retro (always, after the final summary)
 

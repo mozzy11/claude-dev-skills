@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-12-03 retro of dbe887ad (tail after 2026-11-30T18:40Z, ended), 2ebcd288 (tail after 2026-12-02T02:11Z, ended), 6c7daba9, dfb034e7; a15c5d6b dropped (retro on 2026-12-02)
+- resolve-issue, resolve-by-criteria, review-pr teardown: a user-requested teardown covers the shared stack once no peer session uses it; run `scripts/dev-stack down --volumes --yes` yourself. dbe887ad: "tear down all your session stuff" ended with the command handed to the user, who then had to say "please tear down all containers".
+- resolve-issue final summary, resolve-by-criteria final report: every ticket and PR named is a link (2ebcd288: "OGC-1738" alone drew "sorry where is the follow up ??").
+- review-all-prs "Where things live": no `cd` before `gh --repo`, cleanup `rm -rf` in its own call, literal paths for a lockfile check (both 2026-12-02 permission-log entries, f7fd60a6). Log cleared.
+- Memory feedback_be_direct: links for tickets, and explain a concept by where it lives plus one example (dbe887ad config-loader explanation took three clarifying questions).
+- No change from 6c7daba9 (Slack answer on PostgreSQL 14; image cleanup already a memory) or dfb034e7 (peer heads-ups only).
+
 ## 2026-12-02 (session f7fd60a6, review-all-prs run 20261202-022854): user rules for bots, big PRs and stale PRs
 - Dependency bot PRs are never fixed; a bump that breaks the build is closed with the failed job (`prs.py close-broken-bot`). User: "dont fix dependant bots PR, if it breaks the code, just close with a reason". Closed #5265, #5260, #5184, #4751.
 - Big (major) PRs: nits are fixed by me, a change request only for a major problem (regression, wrong approach, security or data flaw). Approval and merge need a core-approved issue (Jira key, or a GitHub issue opened by or assigned by `issue_check.core_team`); `prs.py issue-check` lists the rest (report section I). Without one: fix the nits, never approve (`prs.py review` refuses), never merge (`merge` and `merge-approved` refuse), report it to the user.

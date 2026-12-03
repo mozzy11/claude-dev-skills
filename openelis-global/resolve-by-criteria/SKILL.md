@@ -564,7 +564,9 @@ final report (user instruction, 2026-10-12):
   It removes containers, volumes, the project's built images and analyzer
   mock networks, prunes dangling images, and deletes the claude-work copy.
 - Never tear down the shared `openelisglobal-*` stack or another session's
-  project; restart any shared container you stopped for memory.
+  project; restart any shared container you stopped for memory. Exception:
+  a user-requested teardown (resolve-issue §teardown rule): check peers,
+  then run `scripts/dev-stack down --volumes --yes` yourself.
 - Report the teardown in the final report (projects removed, containers
   left = 0, free disk).
 
@@ -579,7 +581,9 @@ final report (user instruction, 2026-10-12):
   `resolve issue <key>` on the ones they want.
 - Deployment state: which merges are on testing.openelis-global.org already,
   which are still In Review.
-- Unverified items and anything left for the user.
+- Unverified items and anything left for the user. Every ticket and PR
+  named is a link (2026-12-02: a bare follow-up key drew "where is the
+  follow up ??").
 - **Answer the question asked, first, in plain words** (2026-10-20: "you
   talked too much i didn't get your point, be direct"; "you didn't answer
   my question"). Lead with yes / no or the one-line cause, then at most a

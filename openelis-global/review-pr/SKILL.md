@@ -1238,7 +1238,9 @@ session started is removed before it ends (user instruction, 2026-10-12):
   It removes containers, volumes, the project's built images and analyzer
   mock networks, prunes dangling images, and deletes the claude-work copy.
 - Never tear down the shared `openelisglobal-*` stack or another session's
-  project; restart any shared container you stopped for memory.
+  project; restart any shared container you stopped for memory. Exception:
+  a user-requested teardown: check peers, then run `scripts/dev-stack down
+  --volumes --yes` yourself, never hand the user the command (2026-12-03).
 - Report the teardown in the final message (projects removed, containers
   left = 0, free disk).
 
