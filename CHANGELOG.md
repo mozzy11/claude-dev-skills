@@ -1,5 +1,13 @@
 # Skill changelog
 
+## 2026-12-04 retro of 415ddac1 (review-pr #5405, in-session, reviewed through 2026-12-04T01:05Z)
+- New PreToolUse hook `claude-work/hooks/one-browser-call.py` (matcher `mcp__playwright__.*`, registered in `~/.claude/settings.json`): denies a browser call that follows another browser call in the same assistant message, found through the transcript by tool_use_id, and fails open. The written rule was broken in five blocks this session (click+snapshot, navigate+type, select+find, click+find, select+snapshot; three stale refs, two "does not match") after four earlier sessions. Replayed on those five blocks: every second call denied, first calls, single calls and a browser+Bash block allowed. review-pr §0 names the hook. It takes effect in the next session.
+- review-pr §3: the local suite gets `timeout: 7200000`; beside a light stack and two other Maven runs it took 2 h (10,400 tests) and was killed at the limit just after Maven printed its totals. On a kill notice, read the last `Tests run:` total before rerunning.
+- review-pr §5: on a self-review of a small PR, push nothing; the finding goes in as an Optional item or inline comment with its evidence, and the decision stays Approve. Settling the small-PR rule against fix-every-bug took four memory and skill reads this session.
+- Memory hub_walks: test alert walks (catalog Alerts section, `clinlims.notifications`, `is_enabled`; two failed queries guessed the names) and no React UI for quantified dictionary results (integration test only).
+- Kept: the evidence rule reworded two draft lines (patient report "unchanged" without a develop comparison) before posting; the probe on base and head proved the multi-select gap was pre-existing before the review called it out.
+- Permission log: a4efc26c's five lines stay for its own retro (still running).
+
 ## 2026-12-04 retro of e045c47b, f9fe0885 (headless review-pr #5404 r1, r2) and 01a76b32 (tail after 2026-12-03T17:02Z)
 - review-pr §3 walk: leave a dirty form through `browser_run_code_unsafe` with `page.once('dialog', d => d.accept())` before `page.goto`, never a plain `browser_navigate`, which waits the full 60 s on the beforeunload dialog. Both #5404 rounds hit it six times (order entry, batch entry setup), about six minutes; the old line only named the recovery.
 - No other change: neither review was corrected (r2's threads were fixed by the author and #5404 merged); the 01a76b32 tail was the known en_US PatientResultsPdfTest failure (hub_backend_tests).
