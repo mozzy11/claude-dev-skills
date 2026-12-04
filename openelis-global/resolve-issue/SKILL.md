@@ -1142,6 +1142,21 @@ done"):
   `claude-work/<ticket>-mcp` so the user's tree shows no stray files
   (2026-11-16, 04fd3047: "please also cleanup all those uncomited screen
   shots and csv files").
+- *The checkout ends with no local dev leftovers* (user instruction,
+  2026-12-04: "after every session all those should be cleaned locally").
+  Two sources leave untracked files that `git status` shows after a session:
+  a browser walk that downloads a file (a box label or manifest, a report
+  PDF, a console dump) saves it in the repo root, and the catalog-import
+  Playwright specs (`ogc-1194`, `ogc-1466`) upload CSVs that the server
+  stores in `volume/configuration/backend/**`, which the dev stack mounts and
+  loads again at its next start; an interrupted run skips the spec's own
+  cleanup. Save walk downloads to the scratchpad (`download.saveAs(<scratchpad
+  path>)`, `browser_console_messages` with a scratchpad `filename`), and at
+  every cleanup `session-cleanup.sh` deletes the untracked repo-root files
+  (pdf, png, jpg, txt, log, csv, json, html, zip) and every untracked file
+  under `volume/configuration/`. It never touches untracked files in source
+  trees (they can be the next commit's work) or nested checkouts
+  (`projects/catalyst`); name those in the final report instead.
 
 Docker here has 7.6 GB and is shared with other sessions, so every stack this
 session started is removed once the work is done (user instruction, 2026-10-12):
@@ -1161,7 +1176,11 @@ session started is removed once the work is done (user instruction, 2026-10-12):
   argument; it reads `CLAUDE_CODE_SESSION_ID`). It removes the registered
   items newest first, then prunes unused anonymous volumes (testcontainers
   leftovers) and dangling images; named volumes, the build cache and other
-  sessions' items are never touched. The SessionEnd hook runs the same
+  sessions' items are never touched. It also deletes the checkout's
+  untracked walk and E2E leftovers (repo-root downloads, files the specs
+  stored under `volume/configuration/`; see "The checkout ends with no local
+  dev leftovers" in resolve-issue), then `git status` must show only the
+  next commit's own files. The SessionEnd hook runs the same
   script as a safety net, so a session that ends early still cleans up; the
   log is `claude-work/run/sessions/<id>.cleanup.log`.
 - **A session that built images** (`dev-stack up --build`, a `docker build`

@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-04 (session a4efc26c, user instruction)
+- resolve-issue + resolve-by-criteria: the checkout ends every session with no local dev leftovers. Explained the two sources (walk downloads saved to the repo root; catalog-import specs storing CSVs under volume/configuration, which the dev stack reloads) and made session-cleanup.sh delete untracked repo-root downloads and untracked files under volume/configuration, never source trees or nested checkouts. Evidence: user asked why label-BOX-001.pdf, manifest-BOX-001.pdf and *-e2e.csv files remain after sessions.
+
 ## 2026-12-04 retro of 415ddac1 (review-pr #5405, in-session, reviewed through 2026-12-04T01:05Z)
 - New PreToolUse hook `claude-work/hooks/one-browser-call.py` (matcher `mcp__playwright__.*`, registered in `~/.claude/settings.json`): denies a browser call that follows another browser call in the same assistant message, found through the transcript by tool_use_id, and fails open. The written rule was broken in five blocks this session (click+snapshot, navigate+type, select+find, click+find, select+snapshot; three stale refs, two "does not match") after four earlier sessions. Replayed on those five blocks: every second call denied, first calls, single calls and a browser+Bash block allowed. review-pr §0 names the hook. It takes effect in the next session.
 - review-pr §3: the local suite gets `timeout: 7200000`; beside a light stack and two other Maven runs it took 2 h (10,400 tests) and was killed at the limit just after Maven printed its totals. On a kill notice, read the last `Tests run:` total before rerunning.

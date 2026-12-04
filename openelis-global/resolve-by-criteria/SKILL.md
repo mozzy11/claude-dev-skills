@@ -556,7 +556,11 @@ final report (user instruction, 2026-10-12):
   argument; it reads `CLAUDE_CODE_SESSION_ID`). It removes the registered
   items newest first, then prunes unused anonymous volumes (testcontainers
   leftovers) and dangling images; named volumes, the build cache and other
-  sessions' items are never touched. The SessionEnd hook runs the same
+  sessions' items are never touched. It also deletes the checkout's
+  untracked walk and E2E leftovers (repo-root downloads, files the specs
+  stored under `volume/configuration/`; see "The checkout ends with no local
+  dev leftovers" in resolve-issue), then `git status` must show only the
+  next commit's own files. The SessionEnd hook runs the same
   script as a safety net, so a session that ends early still cleans up; the
   log is `claude-work/run/sessions/<id>.cleanup.log`.
 - Run `claude-work/bin/teardown-stack.sh <copy-dir-or-compose-project> ...`
