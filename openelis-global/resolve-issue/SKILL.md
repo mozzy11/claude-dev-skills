@@ -252,7 +252,11 @@ question.
   the fork's `origin/develop` → PR from fork `develop` to upstream `develop`.
   One open PR at a time keeps that flow unambiguous.
 - **`develop` carries another session's PR.** Park the finished commit
-  (memory `parked-commit-one-pr-at-a-time`) and say it plainly in the first
+  (memory `parked-commit-one-pr-at-a-time`; `claude-work/bin/park-tree.sh
+  <repo> wip-<ticket> <msg-file>` tags the working tree's changes without
+  the index or the 10-minute commit hook, and `parked-check.sh <repo>
+  <tag> [<base>] [<other-ref>]` proves a tag against the tree or another
+  tag; the hand-written loops prompted three times on 2026-12-03) and say it plainly in the first
   wait message: "the fix is ready, but your develop branch is carrying the
   OGC-xxxx PR, so this PR cannot open from it yet". Offer the two ways
   forward: wait, or open this one PR from a temporary branch on your fork.
@@ -409,7 +413,10 @@ question.
     (OGC-1643) before being killed. Never wait on it for Markdown.
     Spotless also formats XML test fixtures (`src/test/resources/testdata/*.xml`):
     include changed fixtures in the `-DspotlessFiles` regex, or the push hook
-    blocks the push (2026-10-12). Prettier for frontend, and for any
+    blocks the push (2026-10-12). Prettier and ESLint on the changed frontend
+    files: `claude-work/bin/fe-lint-changed.sh <repo> <base-ref> [<head>]`
+    (absolute paths; a hand-built `cd frontend && FILES=$(git diff ...)`
+    with `${=FILES}` raised a permission prompt on 2026-12-04), and for any
     Playwright spec or fixture change run `npm --prefix frontend run lint`
     (CI's Static check fails on a single warning, e.g. `.catch(() => {})`;
     2026-10-12, #4685). Run frontend tools through `npm --prefix frontend
@@ -720,6 +727,13 @@ each of which has bitten:
      Information), and test the component with the settings arriving after
      the first render (2026-10-15: a picker kept the month-first format it
      was created with; only CI's day-first run caught it).
+   - *Timers, whenever a screen polls or refreshes on a timer* (the 10 s
+     session check, a dashboard refresh): one step waits through a tick
+     between focusing a field and typing, and the spec drives the tick with
+     `page.clock`. Suites type at once and never see it (2026-12-04, #5413:
+     the walk's own pace showed the login page moving focus back to
+     Username on every session check, so a password typed after a pause
+     went into Username in plain text; on develop for months, green suites).
    - *Baseline where the outcome is not obvious.* When the expected
      behavior of an existing scenario is uncertain, drive it on
      `upstream/develop` first (the reproduce round is the natural time) and
@@ -779,7 +793,14 @@ each of which has bitten:
    names (`getByLabel("Port", { exact: true })`, `getByRole("heading", ...)`),
    scoped to the mounted panel, with `.last()` for a stacked dialog's Close;
    a label substring or a hidden tab's toast fails strict mode (2026-10-16:
-   five locator retries on the ogc-439 spec). The spec is a
+   five locator retries on the ogc-439 spec). `filter({ hasText: "..." })`
+   and `locator(sel, { hasText })` match a case-insensitive substring of
+   the whole row, so a random fixture suffix or a longer label matches too:
+   pick a row by its own cell (`getByRole("cell", { name, exact: true })`
+   or `hasText: /^A2\.1$/`) (2026-12-04, #5413: "Result <id>" also matched
+   the "QC result <id>" row, and the pathology spec's `hasText: "A2"`
+   matched a stain named "E2E stain mx9ia2nvu5", a CI flake whenever the
+   random suffix held "a1" or "a2"). The spec is a
    regression guard for the next change; it does not replace the manual
    Playwright MCP walk above for this one.
    On the dev stack, run specs through `scripts/dev-stack playwright
@@ -911,6 +932,19 @@ mock agreed with you. Fix the code, then fix the test.
     releases, backports on the previous major included; a rerun of a
     deterministic break only spends hours of queue (dbe887ad and f7fd60a6
     both reran the Cypress crash first, 2026-11-30).
+  - Infrastructure means the runner failed outside the app (a download, a
+    registry 429, a Docker pull). A Playwright failure inside the app's own
+    flow (auth.setup bounced back to `/login`, "Failed to fetch" against
+    localhost, a timeout waiting for a page) is a product failure until its
+    trace says otherwise, even when the other shards passed: before any
+    rerun run `claude-work/bin/pw-trace.py <run-id> <project>-traces-<shard>
+    --test <spec or auth.setup>`, which prints the failed steps, console
+    errors and every request with its timing, the session cookie sent and
+    any Set-Cookie (2026-12-04, #5413: shard 3's auth.setup was rerun as a
+    flake and failed again an hour later; the trace showed `/LoginPage`
+    answering 20 ms after `ValidateLogin` with a fresh session cookie, a
+    sign-in race fixed in the PR; #5392's two auth.setup reruns on 12-03
+    were the same shape).
   - The same job red on every PR (a runner image or browser update):
     before building a fix, look for one in flight in the user's open PRs
     (`gh pr list --author @me`, then their diffs) and other sessions' run
@@ -1034,10 +1068,13 @@ nohup "${CLAUDE_BIN:-/opt/homebrew/bin/claude}" -p "Use your review-pr skill: re
 - Fix every blocking finding, or reply on its thread with the concrete reason
   it does not apply — no silent dismissals. Reply to each thread saying what
   you did, and resolve only the threads you actually acted on. Resolve them
-  (GraphQL `resolveReviewThread`) right after the reply, and before any merge
-  check that `reviewThreads` has no `isResolved:false` left (2026-11-16: #5098
-  merged with three fixed-and-replied threads open; the user asked why the PR
-  was "still unresolved").
+  right after the reply, and before any merge check that none is left open
+  (2026-11-16: #5098 merged with three fixed-and-replied threads open; the
+  user asked why the PR was "still unresolved"). Use
+  `claude-work/bin/pr-threads.py list <pr>`, then `reply <pr> <comment-id>
+  <body-file> --resolve <thread-id>` per thread and `check <pr>` before the
+  merge; a hand-written GraphQL loop over `${(f)TID}` prompted on
+  2026-12-04.
 - Fold the fix into the PR commit with `git -C <repo> commit --fixup` and
   `GIT_SEQUENCE_EDITOR=true git -C <repo> rebase -i --autosquash
   upstream/develop` in one call, scratch cleanup (`rm -rf <abs path>`) in
@@ -1135,7 +1172,13 @@ done"):
   exact next step) into claude-work before stopping; never delete session
   data on a pause (2026-11-16, 04fd3047: "ok dont delete all sesion data,
   just put down containers kepp all session data that will be riquired to
-  resume this").
+  resume this"). A git write in flight (a commit in its pre-commit hook,
+  about 10 minutes of spotless) is waited out in the turn before the pause
+  reply, since the user may close the session at once and that kills
+  background shells; and a resume starts with `git status` and `git log -1`
+  to catch a staged tree whose commit never landed (2026-12-05, a4efc26c:
+  the OGC-1498 commit was killed in its hook five minutes after "paused";
+  the resume found the fix staged and committed it again).
 - *Walk files leave the repo.* The MCP writes snapshots, screenshots and
   CSVs under the checkout's git-ignored `.playwright-mcp/`; at every cleanup
   (pause, teardown, session end) move them to the scratchpad or
@@ -1150,9 +1193,13 @@ done"):
   Playwright specs (`ogc-1194`, `ogc-1466`) upload CSVs that the server
   stores in `volume/configuration/backend/**`, which the dev stack mounts and
   loads again at its next start; an interrupted run skips the spec's own
-  cleanup. Save walk downloads to the scratchpad (`download.saveAs(<scratchpad
-  path>)`, `browser_console_messages` with a scratchpad `filename`), and at
-  every cleanup `session-cleanup.sh` deletes the untracked repo-root files
+  cleanup. Save walk downloads and dumps under `.playwright-mcp/`
+  (`download.saveAs('.playwright-mcp/<name>')`, a `filename` of
+  `.playwright-mcp/<name>`): every Playwright MCP `filename` (snapshot,
+  screenshot, console, run_code) must sit under `<repo>/.playwright-mcp` or
+  the repo, and a scratchpad or claude-work path is refused "outside allowed
+  roots" (2026-12-03/04, a4efc26c: three refusals, one after this line had
+  said "scratchpad"). At every cleanup `session-cleanup.sh` deletes the untracked repo-root files
   (pdf, png, jpg, txt, log, csv, json, html, zip) and every untracked file
   under `volume/configuration/`. It never touches untracked files in source
   trees (they can be the next commit's work) or nested checkouts

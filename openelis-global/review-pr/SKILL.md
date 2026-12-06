@@ -1005,6 +1005,14 @@ Run these before reading logic:
   run against the same base (`workflow_run` runs all show `develop`; the log's
   `pr_number` names the PR): on #4824 it passed on #4721, so "<40.00" was the
   PR's regression (2026-10-26).
+  A Playwright setup or spec that fails inside the app's own flow (login
+  bounced to `/login`, "Failed to fetch" against localhost) is read from its
+  trace before it is called environmental:
+  `claude-work/bin/pw-trace.py <run-id> <project>-traces-<shard> --test <name>`
+  prints the failed steps, console errors and each request with its timing
+  and session cookies (#5413 r1, 2026-12-04: the trace showed a sign-in race
+  within 15 minutes, while the author had rerun the shard as a flake and
+  lost an hour).
   CI E2E logs print failing specs only, so a spec missing from a green log
   proves nothing. A PR that adds or removes a spec reshuffles the shards: for
   a red spec outside the diff, diff `playwright test --list --shard=k/4`

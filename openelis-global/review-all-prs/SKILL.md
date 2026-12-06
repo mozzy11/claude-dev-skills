@@ -526,10 +526,13 @@ treat it as an issue for the author.
   git -C <that path> remote add fork https://github.com/<head repo>.git
   git -C <that path> fetch fork <head branch>
   git -C <that path> checkout -b <head branch> --track fork/<head branch>
+  ln -s /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2/frontend/node_modules <that path>/frontend/node_modules
   ```
-  For a fix that touches `frontend/`, also `ln -s <main checkout>/frontend/node_modules
-  <clone>/frontend/node_modules` before pushing: the gate runs `npx --no-install
-  prettier` inside the clone and blocks the push without it (#4008, 2026-11-26).
+  The `node_modules` link is part of every clone, not only a frontend fix:
+  the gate runs `npx --no-install prettier` on the frontend files in the
+  push's diff, and a merge of develop brings frontend files into a
+  backend-only PR (#4008, 2026-11-26; #3930, 2026-12-02: a backend fix plus
+  a develop merge was blocked once more).
   The tracking branch matters: the pre-push gate diffs against `@{u}`, and
   from a detached HEAD it falls back to develop and checks develop's own
   changes. A `--filter=blob:none` clone of a contributor fork took over 10
