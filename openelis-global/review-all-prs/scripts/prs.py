@@ -156,6 +156,65 @@ def develop_overlap_for(live: dict) -> list[str]:
     return policy.develop_overlap([f["path"] for f in live.get("files") or []], changed)
 
 
+def prs_naming(repo: str, issue: int, besides: int) -> tuple[list[int], list[int]]:
+    """(open, merged) PRs other than `besides` that name `issue` in their title or as fixed or partial work."""
+    found = rest(f"search/issues?q=repo:{repo}+is:pr+{issue}&per_page=100", check=False) or {}
+    open_, merged = [], []
+    for it in found.get("items") or []:
+        title, body = it.get("title") or "", it.get("body") or ""
+        if it["number"] == besides or issue not in (policy.linked_issue_numbers(title, body)
+                                                    + policy.partial_issue_numbers(title, body)):
+            continue
+        if it.get("state") == "open":
+            open_.append(it["number"])
+        elif (it.get("pull_request") or {}).get("merged_at"):
+            merged.append(it["number"])
+    return sorted(open_), sorted(merged)
+
+
+def open_prs_naming(repo: str, issue: int, besides: int) -> list[int]:
+    return prs_naming(repo, issue, besides)[0]
+
+
+def close_linked_issues(live: dict) -> list[str]:
+    """After a merge: close each issue the PR fixes that GitHub left open, unless another open PR still names it.
+
+    User, 2026-12-07: "once a PR is merged, if the corresponding issue is not
+    closed automatically by github, please close it". A series that shares
+    one issue (#3966) keeps it open until its last PR merges.
+    """
+    repo, number, sha = live["repo"], live["number"], live.get("mergeCommit") or ""
+    own = [c["number"] for c in live.get("closing_issues") or []
+           if f"github.com/{repo}/issues/" in (c.get("url") or f"github.com/{repo}/issues/")]
+    notes = []
+    for n in policy.partial_issue_numbers(live.get("title") or "", live.get("body") or "", own):
+        issue = rest(f"repos/{repo}/issues/{n}", check=False) or {}
+        if issue.get("state") == "open" and not issue.get("pull_request"):
+            notes.append(f"#{n} left open: the PR calls it partial (Part of, Refs, for)")
+    for n in policy.linked_issue_numbers(live.get("title") or "", live.get("body") or "", own):
+        issue = rest(f"repos/{repo}/issues/{n}", check=False) or {}
+        if not issue or issue.get("pull_request"):
+            continue
+        if issue.get("state") == "open":
+            time.sleep(5)
+            issue = rest(f"repos/{repo}/issues/{n}", check=False) or issue
+        if issue.get("state") != "open":
+            notes.append(f"#{n} already closed")
+            continue
+        still_open, merged_too = prs_naming(repo, n, number)
+        if still_open:
+            notes.append(f"#{n} left open: open PR(s) {', '.join(f'#{o}' for o in still_open)} still name it")
+            continue
+        if merged_too:
+            notes.append(f"#{n} left open: a series (merged {', '.join(f'#{o}' for o in merged_too)} too); "
+                         "close it by hand once its work is done")
+            continue
+        done = gh(["issue", "close", str(n), "--repo", repo, "--reason", "completed",
+                   "--comment", f"Fixed by #{number}, merged as {sha[:9]}."], check=False, retries=1)
+        notes.append(f"#{n} closed by this sweep" if done is not None else f"#{n} could not be closed")
+    return notes
+
+
 def parse_key(raw: str, cfg: dict) -> tuple[str, int]:
     m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/(\d+)", raw)
     if m:
@@ -1013,6 +1072,10 @@ def cmd_merge(args, cfg, st):
     entry["merged"] = {"run": run["id"], "sha": merged["mergeCommit"], "at": iso(now_utc()),
                        "kind": facts["decision"].get("merge_kind"), "bypassed": bypassed}
     history(entry, run, f"merged as {merged['mergeCommit']}" + (f" (bypassed: {'; '.join(bypassed)})" if bypassed else ""))
+    issues = close_linked_issues(merged)
+    if issues:
+        history(entry, run, "issues: " + "; ".join(issues))
+        rec["issues_closed"] = issues
     rec.update({"bucket": "A", "merge_sha": merged["mergeCommit"], "merge_kind": facts["decision"].get("merge_kind"),
                 "bypassed": bypassed,
                 "why": facts["decision"]["why"], "ci": facts["ci"]["state"], "title": live["title"],
@@ -1020,6 +1083,8 @@ def cmd_merge(args, cfg, st):
     st.save_ledger(ledger)
     st.save_run(run)
     print(f"merged {key} as {merged['mergeCommit']} ({facts['decision'].get('merge_kind')})")
+    for note in issues:
+        print(f"  issue {note}")
 
 
 def _verify_evidence(url: str) -> str | None:
@@ -1322,9 +1387,14 @@ def cmd_merge_approved(args, cfg, st):
                                       "title": live["title"], "author": live["author"].get("login"),
                                       "merge_kind": "user-directed", "bypassed": []})
             st.save_run(run)
+        issues = close_linked_issues(landed)
+        if issues and run:
+            history(entry, run, "issues: " + "; ".join(issues))
+            rec_for(run, key)["issues_closed"] = issues
+            st.save_run(run)
         st.save_ledger(ledger)
         merged.append(key)
-        print(f"{number} MERGED {landed['mergeCommit'][:10]}", flush=True)
+        print(f"{number} MERGED {landed['mergeCommit'][:10]}" + (f" (issues: {'; '.join(issues)})" if issues else ""), flush=True)
     print(f"merged {len(merged)}, skipped {len(skipped)}")
 
 
@@ -1491,7 +1561,8 @@ def cmd_report(args, cfg, st):
             f"merge: {r.get('merge_kind')} ({ {'low-risk': 'low-risk maintenance', 'major': 'previously approved big PR on a core-approved issue'}.get(r.get('category'), 'previously approved regular PR') }), {(r.get('merge_sha') or '')[:9]}",
             "bypassed branch protection: " + "; ".join(r["bypassed"]) if r.get("bypassed") else None,
             "fixes: " + "; ".join(f["summary"] for f in e.get("fixes", [])) if e.get("fixes") else None,
-            f"tests: {r.get('tests')}" if r.get("tests") else None, f"CI: {r.get('ci')}"]),
+            f"tests: {r.get('tests')}" if r.get("tests") else None, f"CI: {r.get('ci')}",
+            "issues: " + "; ".join(r["issues_closed"]) if r.get("issues_closed") else None]),
         "B": lambda k, p, r, e: item(k, p, r, e, [r.get("summary"), f"findings: {r.get('findings')}" if r.get("findings") else None,
                                                   f"tests: {r.get('tests')}" if r.get("tests") else None,
                                                   "why manual: " + ", ".join((r.get("plan") or {}).get("major_signals") or [r.get("why", "")])]),
@@ -1607,11 +1678,40 @@ def cmd_reconcile(args, cfg, st):
                         "why": rec.get("why") or "reviewed in this run; merged on green outside prs.py",
                         "ci": "green at merge", "title": n["title"], "url": n["url"],
                         "author": (n.get("author") or {}).get("login")})
-            moved.append(f"{key} -> A ({sha[:9] if sha else '?'})")
+            issues = close_linked_issues(fetch_live(repo, n["number"]))
+            if issues:
+                history(entry, run, "issues: " + "; ".join(issues))
+                rec["issues_closed"] = issues
+            moved.append(f"{key} -> A ({sha[:9] if sha else '?'})" + (f" issues: {'; '.join(issues)}" if issues else ""))
     st.save_ledger(ledger)
     st.save_run(run)
     print("\n".join(moved) or "nothing to reconcile")
     print(f"reconciled {len(moved)}")
+
+
+def cmd_close_issues(args, cfg, st):
+    """Close the issues of merged PRs that GitHub left open (close_linked_issues); excluded PRs are left alone."""
+    run = st.open_run()
+    ledger = st.ledger()
+    for raw in args.keys:
+        repo, number = parse_key(raw, cfg)
+        key = key_of(repo, number)
+        live = fetch_live(repo, number)
+        excluded = policy.exclusion_reason(live["author"], cfg)
+        if excluded:
+            print(f"{key}: excluded ({excluded}), left alone")
+            continue
+        if live["state"] != "MERGED":
+            print(f"{key}: {live['state'].lower()}, not merged; nothing closed")
+            continue
+        issues = close_linked_issues(live)
+        if issues and run:
+            history(entry_for(ledger, key), run, "issues: " + "; ".join(issues))
+            rec_for(run, key)["issues_closed"] = issues
+        print(f"{key}: " + ("; ".join(issues) if issues else "no linked issue"), flush=True)
+    st.save_ledger(ledger)
+    if run:
+        st.save_run(run)
 
 
 def cmd_run_end(args, cfg, st):
@@ -1709,6 +1809,8 @@ def main(argv=None):
     s.add_argument("keys", nargs="+")
     s.add_argument("--minutes", type=int)
     sub.add_parser("reconcile")
+    s = sub.add_parser("close-issues")
+    s.add_argument("keys", nargs="+", help="merged PRs whose issues GitHub left open")
     sub.add_parser("report")
     sub.add_parser("run-end")
     args = ap.parse_args(argv)

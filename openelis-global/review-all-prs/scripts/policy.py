@@ -164,7 +164,10 @@ def classify(pr: dict, cfg: dict, recorded_updates: list[dict] | None = None) ->
     """Suggest low-risk, regular or major, with the reasons.
 
     Low-risk is mechanical: every rule must pass. When any fails, the PR is
-    major if it shows a major signal, otherwise regular.
+    major if it shows a major signal, otherwise regular. A translation bot's
+    PR that changes only locale files, never the English source strings, is
+    low-risk whatever its size (user, 2026-12-07, on the Transifex PR #5354:
+    "always approve transifex PRs and merge where possible").
     """
     lr = cfg["low_risk"]
     files = [f["path"] for f in pr.get("files", [])]
@@ -172,6 +175,7 @@ def classify(pr: dict, cfg: dict, recorded_updates: list[dict] | None = None) ->
     nfiles = pr.get("changedFiles") or len(files)
     title = pr.get("title") or ""
     dep_bot = norm_login(pr["author"].get("login")) in {norm_login(b) for b in cfg["bots"]["dependency"]}
+    translation_bot = norm_login(pr["author"].get("login")) in {norm_login(b) for b in lr.get("translation_bots", [])}
     blockers: list[str] = []
     updates: list[dict] = []
     expected = None
@@ -179,7 +183,8 @@ def classify(pr: dict, cfg: dict, recorded_updates: list[dict] | None = None) ->
 
     if nfiles > len(files):
         blockers.append(f"only {len(files)} of {nfiles} changed files could be listed")
-    never = [p for p in files if match_any(p, lr["never_globs"])]
+    locale = [p for p in files if translation_bot and match_any(p, lr.get("translation_globs", []))]
+    never = [p for p in files if match_any(p, lr["never_globs"]) and p not in locale]
     if never:
         more = f" and {len(never) - 1} more" if len(never) > 1 else ""
         blockers.append(f"touches {never[0]}{more}")
@@ -208,6 +213,13 @@ def classify(pr: dict, cfg: dict, recorded_updates: list[dict] | None = None) ->
                 blockers.append(f"{u['package']} {u['from']} -> {u['to']} is a {u['bump']} change")
             elif u["bump"] == "minor" and is_patch_only(u["package"], cfg):
                 blockers.append(f"{u['package']} {u['from']} -> {u['to']} is a minor bump of a core framework or runtime")
+    elif translation_bot:
+        kind = "translation"
+        if not files or len(locale) < len(files):
+            blockers.append("changes files other than translation files")
+        source = [p for p in files if p in lr.get("translation_source_files", [])]
+        if source:
+            blockers.append(f"changes the source strings ({source[0]})")
     else:
         docs = bool(files) and all(match_any(p, lr["docs_globs"]) for p in files)
         config = bool(files) and all(match_any(p, lr["docs_globs"] + lr["simple_config_globs"]) for p in files)
@@ -461,6 +473,35 @@ def ci_state(contexts: list[dict], required_names: list[str] | set[str], now: da
         "other_pending": sorted(n for n, v in others.items() if v == "pending"),
         "age_days": age_days,
     }
+
+
+TITLE_ISSUE_RE = re.compile(r"\(#(\d+)\)")
+CLOSING_ISSUE_RE = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s*#(\d+)", re.I)
+
+
+PARTIAL_ISSUE_RE = re.compile(r"\b(?:part of|refs?|related(?: to)?|towards|for|see)\b\s*:?\s*#(\d+)", re.I)
+
+
+def partial_issue_numbers(title: str, body: str, closing_numbers: list[int] | None = None) -> list[int]:
+    """Title references the body calls partial ("Part of #N", "Refs #N", "bindings for #N")
+    and never closes. #4737 to #4739 carried "(#3459)" in their titles, yet develop
+    still had 725 ESLint errors of that cleanup after all three merged."""
+    closing = set(closing_numbers or []) | {int(n) for n in CLOSING_ISSUE_RE.findall(body or "")}
+    partial = {int(n) for n in PARTIAL_ISSUE_RE.findall(body or "")}
+    return sorted(n for n in {int(n) for n in TITLE_ISSUE_RE.findall(title or "")} if n in partial and n not in closing)
+
+
+def linked_issue_numbers(title: str, body: str, closing_numbers: list[int] | None = None) -> list[int]:
+    """The issues a PR says it fixes: GitHub's closing references, a "(#N)" in
+    the title ("fix(x): ... (#5190)", "refactor(#5143): ..."), and a Fixes,
+    Closes or Resolves #N in the body. A bare mention ("combine PRs #2, #3"),
+    a title reference the body calls partial (partial_issue_numbers) and
+    another repository's issue do not count (user, 2026-12-07: close the
+    issue of a merged PR when GitHub did not)."""
+    found = set(closing_numbers or [])
+    found |= {int(n) for n in TITLE_ISSUE_RE.findall(title or "")}
+    found |= {int(n) for n in CLOSING_ISSUE_RE.findall(body or "")}
+    return sorted(found - set(partial_issue_numbers(title, body, closing_numbers)))
 
 
 OVERLAP_IGNORED_PREFIXES = ("frontend/src/languages/", "src/main/resources/languages/")

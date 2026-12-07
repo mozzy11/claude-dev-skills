@@ -29,6 +29,9 @@
   "ci_max_age_days": 14,
   "low_risk": {
     "bypass_protection": true,
+    "translation_bots": ["openelis-bot"],
+    "translation_globs": ["frontend/src/languages/*.json", "src/main/resources/languages/*.properties"],
+    "translation_source_files": ["frontend/src/languages/en.json", "src/main/resources/languages/message_en.properties"],
     "max_grouped_updates": 10,
     "max_changed_files": 10,
     "docs_max_changed_lines": 80,

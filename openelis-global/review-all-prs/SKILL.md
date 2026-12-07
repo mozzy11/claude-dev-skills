@@ -362,6 +362,20 @@ reason, and the final message names that count.
   reviewer) shows up. For a low-risk PR that rule is bypassed with
   `--admin` (`decide` lists it under `bypassed_for_low_risk`); for any other
   PR it is a blocker.
+- **After every merge, close the PR's issue** when GitHub left it open
+  (user, 2026-12-07: "always close the corresponding issues of merged
+  PRs"). `prs.py merge`, `merge-approved` and `reconcile` do it
+  themselves; for a merge made any other way run `prs.py close-issues
+  <key>...`. The issue is GitHub's closing reference, a "(#N)" in the
+  title or a Fixes/Closes/Resolves #N in the body. It stays open, and the
+  report says why, when the body calls it partial ("Part of", "Refs", "for
+  #N") or when other open or merged PRs also name it (a series: #3966 has
+  open PRs; #3459 had four merged lint PRs while develop still showed 725
+  of its ESLint errors). Close a series issue by hand once its work is
+  done. The closing comment is "Fixed by #<pr>, merged as <sha>."; the
+  report lists the outcome under each merge. (First backfill, 2026-12-07:
+  #2492, #4130 and #5220 closed out of 112 merged PRs; GitHub had left
+  #4130 and #5220 open despite "Closes"/"Fixes".)
 - **wait-ci**: post the review now, then add the key to the CI sweep (§6)
   and go on. A clean review whose checks are still running gets its
   approval at once, with a last line saying where CI stands ("The backend
@@ -386,6 +400,17 @@ document. Major bumps, changed image flavours, groups of more than 10 updates,
 schema or code changes, and documents in `openelis-work` are never low-risk
 (`show` lists the blockers). There is **no previous-approval requirement**
 for this category: that exception is deliberate.
+
+**Transifex translation PRs are low-risk whatever their size** (user,
+2026-12-07, on #5354: "always approve transifex PRs and merge where
+possible"): an `openelis-bot` PR whose files are all locale files
+(`config.json` `translation_globs`) and never the English source strings
+(`en.json`, `message_en.properties`). Review it as data: every file parses,
+no key outside `en.json`, every changed value keeps `en.json`'s
+placeholders (ICU plural keywords and branch text aside). Then approve it
+and merge it on green in the same run. A shape problem in the source
+strings (memory `project_transifex_plural_shape`) goes to the report, not
+onto the bot's PR.
 
 In plain terms (user, 2026-11-23):
 - **The first-run merge is for low-risk maintenance only.** A feature PR,

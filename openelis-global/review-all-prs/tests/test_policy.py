@@ -585,6 +585,42 @@ class Rules(unittest.TestCase):
                       policy.approved_merge_blockers(mine, ci, CFG, ["java:result"]))
         self.assertEqual(policy.approved_merge_blockers(mine, ci, CFG), [])
 
+    def test_transifex_pr_is_low_risk_and_merges_on_a_clean_review(self):
+        # User, 2026-12-07 (#5354): always approve the Transifex translation PRs and merge where possible.
+        locales = [f"frontend/src/languages/{l}.json" for l in ("fr", "es", "pt", "zh_CN")] + \
+                  ["src/main/resources/languages/message_fr.properties"]
+        bot = {"__typename": "Bot", "login": "openelis-bot"}
+        pr = make_pr(title="Update OpenELIS translations from Transifex", author=bot,
+                     files=[{"path": f} for f in locales] * 6, changedFiles=30, additions=9008, deletions=3938)
+        cls = policy.classify(pr, CFG)
+        self.assertEqual((cls["category"], cls["kind"]), ("low-risk", "translation"), cls["low_risk_blockers"])
+        d, gate, category = evaluate(pr)
+        self.assertEqual(category, "low-risk")
+        self.assertEqual(d["bucket"], "A")
+        self.assertEqual(d["actions"], ["approve", "merge"])
+        with_source = make_pr(author=bot, files=[{"path": "frontend/src/languages/en.json"}] + pr["files"], changedFiles=31)
+        self.assertNotEqual(policy.classify(with_source, CFG)["category"], "low-risk")
+        with_code = make_pr(author=bot, files=pr["files"] + [{"path": "frontend/src/App.jsx"}], changedFiles=31)
+        self.assertNotEqual(policy.classify(with_code, CFG)["category"], "low-risk")
+        by_person = make_pr(files=pr["files"], changedFiles=30, additions=9008, deletions=3938)
+        self.assertNotEqual(policy.classify(by_person, CFG)["category"], "low-risk")
+
+    def test_linked_issue_numbers_reads_closing_refs_title_and_keywords_only(self):
+        # User, 2026-12-07: close the issue of a merged PR when GitHub did not.
+        f = policy.linked_issue_numbers
+        self.assertEqual(f("fix(env-orders): tick plan tests again (#5190)", ""), [5190])
+        self.assertEqual(f("refactor(#5143): move PatientType mapping", ""), [5143])
+        self.assertEqual(f("fix(fhir): reject tasks", "Fixes #5381 by rejecting...\nRelated to #12"), [5381])
+        self.assertEqual(f("x", "closes: #7, Resolved #8, fixed #9"), [7, 8, 9])
+        self.assertEqual(f("Integration: combine PRs #2, #3, #6 and #7", "Part of #4760"), [])
+        self.assertEqual(f("fix(security): order entry helpers (#3966)", "", [3966, 4000]), [3966, 4000])
+        lint = "chore(frontend): remove unused JavaScript bindings (#3459)"
+        self.assertEqual(f(lint, "Removes unused imports, helpers and bindings for #3459."), [])
+        self.assertEqual(policy.partial_issue_numbers(lint, "Removes unused bindings for #3459."), [3459])
+        self.assertEqual(f("fix(nav): add divider (#4817)", "Refs #4817"), [])
+        self.assertEqual(f("fix(rest): reject impossible dates (#5220)", "Fixes #5220\nfor #5220 see the spec"), [5220])
+        self.assertEqual(policy.partial_issue_numbers("fix(x) (#5)", "Part of #5", [5]), [])
+
     def test_gate_refuses_moved_head_conflicts_and_threads(self):
         pr = make_pr(reviews=[review("kakumba", "APPROVED", "sha2")], reviewer_permissions={"kakumba": "write"},
                      reviewDecision="APPROVED")
