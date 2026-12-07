@@ -126,10 +126,42 @@ def rest(path: str, method: str = "GET", fields: dict | None = None, check: bool
     return json.loads(out) if out and out.strip() else None
 
 
+_DEVELOP_FILES: dict = {}
+
+
+def develop_files_since(repo: str, branch: str, since: str) -> list[str]:
+    """Files changed on the base branch by commits after `since` (one list and one compare call, cached)."""
+    key = (repo, branch, since)
+    if key not in _DEVELOP_FILES:
+        commits = rest(f"repos/{repo}/commits?sha={branch}&since={since}&per_page=100", check=False) or []
+        files: list[str] = []
+        if commits:
+            base = ((commits[-1].get("parents") or [{}])[0]).get("sha")
+            cmp = rest(f"repos/{repo}/compare/{base}...{branch}", check=False) or {} if base else {}
+            files = [f["filename"] for f in cmp.get("files") or []]
+            if len(commits) >= 100 or len(files) >= 300 or not base:
+                files.append("<truncated>")
+        _DEVELOP_FILES[key] = files
+    return _DEVELOP_FILES[key]
+
+
+def develop_overlap_for(live: dict) -> list[str]:
+    """policy.develop_overlap for a live PR: develop changes after its head commit that its CI never saw."""
+    head = next((c for c in live.get("commits") or [] if c["oid"] == live["headRefOid"]), None)
+    if not head or not head.get("date"):
+        return []
+    changed = develop_files_since(live["repo"], live["baseRefName"], head["date"])
+    if "<truncated>" in changed:
+        return ["develop (over 300 files since the tested head)"]
+    return policy.develop_overlap([f["path"] for f in live.get("files") or []], changed)
+
+
 def parse_key(raw: str, cfg: dict) -> tuple[str, int]:
     m = re.match(r"https://github\.com/([^/]+/[^/]+)/pull/(\d+)", raw)
     if m:
         return m.group(1), int(m.group(2))
+    if re.fullmatch(r"\d+", raw) and len(cfg["repos"]) == 1:
+        return cfg["repos"][0], int(raw)
     m = re.match(r"^([\w.-]+/)?([\w.-]+)#(\d+)$", raw)
     if not m:
         die(f"cannot read PR key {raw!r}; use owner/repo#number")
@@ -490,10 +522,11 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
         "open_issues": open_issues,
         "rules": rules,
         "threads_nonblocking": rec.get("threads_nonblocking"),
+        "develop_overlap": develop_overlap_for(live) if ci["state"] == "green" and live["state"] == "OPEN" and not excluded else [],
     }
     gate = policy.merge_gate(gate_live, ctx, cfg)
     hard, bypassed = policy.split_bypass(gate, category, cfg)
-    admin = [g["text"] for g in hard if g["code"] in ("admin", "protection") or g["text"].startswith("CI last ran")]
+    admin = [g["text"] for g in hard if g["code"] in ("admin", "protection") or g["text"].startswith(("CI last ran", "CI predates"))]
     if not self_approved:
         admin = [a for a in admin if not a.startswith("required approval missing")]
     decision = policy.decide({
@@ -1249,7 +1282,7 @@ def cmd_merge_approved(args, cfg, st):
             live = fetch_live(repo, number)
         rules = branch_rules(repo, live["baseRefName"])
         ci = policy.ci_state(live["contexts"], rules["required_checks"], now_utc())
-        blockers = policy.approved_merge_blockers(live, ci, cfg)
+        blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green" else None)
         entry0 = ledger_now.get(key) or {}
         category, _, _ = category_for(live, cfg, run_prs.get(key) or {}, entry0)
         if category in cfg["issue_check"]["categories"]:

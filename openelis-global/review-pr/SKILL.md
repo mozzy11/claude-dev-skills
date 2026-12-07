@@ -17,6 +17,10 @@ interpretation you assumed. The two things this skill never does on its own —
 merging the PR, or dismissing another reviewer's standing review — are simply
 not part of the pipeline; they happen only when a later instruction asks for
 them explicitly, so there is nothing to ask about here either.
+Commands that never prompt: absolute paths, no `cd` chain, and container
+names written out in each call, never `C=<name>; docker exec $C ...` (that
+assignment chain raised a permission request in bypass mode, 2026-12-07,
+#5430 review).
 
 > **NON-NEGOTIABLE: FIX EVERY BUG IDENTIFIED WHILE DOING THE WORK (user
 > instruction, restated 2026-09-27 after I listed bugs found in the walk as

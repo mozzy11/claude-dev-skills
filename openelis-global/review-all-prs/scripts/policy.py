@@ -463,6 +463,38 @@ def ci_state(contexts: list[dict], required_names: list[str] | set[str], now: da
     }
 
 
+OVERLAP_IGNORED_PREFIXES = ("frontend/src/languages/", "src/main/resources/languages/")
+OVERLAP_IGNORED_NAMES = ("package-lock.json",)
+
+
+def change_area(path: str) -> str | None:
+    """The code area a changed file belongs to: its Java package under
+    org.openelisglobal (main and test code alike), its frontend component
+    folder, else its folder. None for translation files and lockfiles, whose
+    churn says nothing about a PR's behaviour."""
+    if path.startswith(OVERLAP_IGNORED_PREFIXES) or path.rsplit("/", 1)[-1] in OVERLAP_IGNORED_NAMES:
+        return None
+    p = path.split("/")
+    if p[:2] in (["src", "main"], ["src", "test"]) and p[2:5] == ["java", "org", "openelisglobal"] and len(p) > 6:
+        return "java:" + p[5]
+    if p[:3] == ["frontend", "src", "components"] and len(p) > 4:
+        return "frontend:" + p[3]
+    return "/".join(p[:-1]) or path
+
+
+def develop_overlap(pr_paths: list[str], develop_paths: list[str]) -> list[str]:
+    """Areas the PR touches that develop also changed after the PR's tested head.
+
+    A green run proves the PR against develop as it was when the run was
+    triggered. #5235 and #5290 merged on 2026-12-07 with 5-day-old green runs
+    while develop had changed the same packages (notifications on 12-04, the
+    compliance error handler of #5423 that morning), and develop went red on
+    two tests that both runs had passed.
+    """
+    mine = {a for a in map(change_area, pr_paths) if a}
+    return sorted(mine & {a for a in map(change_area, develop_paths) if a})
+
+
 # ------------------------------------------------------------ merge gate
 
 def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
@@ -522,6 +554,9 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
         add("ci", f"checks {ci['state']}" + (f" ({', '.join(bad)})" if bad else ""))
     elif ci.get("age_days") is not None and ci["age_days"] > cfg["ci_max_age_days"]:
         add("ci", f"CI last ran {ci['age_days']} days ago: update the branch and let it run again")
+    elif ctx.get("develop_overlap"):
+        add("ci", "CI predates develop changes to " + ", ".join(ctx["develop_overlap"][:5])
+            + ": update the branch and let CI run again")
 
     rules = ctx.get("rules") or {}
     approval = ctx.get("approval") or {}
@@ -547,7 +582,7 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
     return b
 
 
-def approved_merge_blockers(live: dict, ci: dict, cfg: dict) -> list[str]:
+def approved_merge_blockers(live: dict, ci: dict, cfg: dict, overlap: list[str] | None = None) -> list[str]:
     """Why an open PR may not merge on the user's "merge all the approved PRs".
 
     User, 2026-11-26: "merge all the PRs approved, don't rebase, just ensure
@@ -595,6 +630,8 @@ def approved_merge_blockers(live: dict, ci: dict, cfg: dict) -> list[str]:
         out.append(f"checks {ci['state']}" + (f" ({', '.join(bad)})" if bad else ""))
     elif ci.get("age_days") is not None and ci["age_days"] > cfg["ci_max_age_days"]:
         out.append(f"CI last ran {ci['age_days']} days ago")
+    elif overlap:
+        out.append("CI predates develop changes to " + ", ".join(overlap[:5]))
     return out
 
 

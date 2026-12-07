@@ -76,7 +76,7 @@ def review(login, state, sha, at=BEFORE):
 
 
 def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="run2", open_issues=0,
-             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=False):
+             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=False, develop_overlap=()):
     """Mirror prs.facts_for with plain data: returns (decision, hard gate blockers, category)."""
     cls = policy.classify(pr, CFG)
     category, _ = policy.apply_override(cls["category"], override, why)
@@ -96,10 +96,11 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "open_issues": open_issues,
         "rules": rules,
         "issue_ok": issue_ok,
+        "develop_overlap": list(develop_overlap),
     }
     gate = policy.merge_gate(dict(pr, ci=ci), ctx, cfg)
     hard, bypassed = policy.split_bypass(gate, category, cfg)
-    admin = [g["text"] for g in hard if g["code"] in ("admin", "protection") or g["text"].startswith("CI last ran")]
+    admin = [g["text"] for g in hard if g["code"] in ("admin", "protection") or g["text"].startswith(("CI last ran", "CI predates"))]
     if not self_ok:
         admin = [a for a in admin if not a.startswith("required approval missing")]
     d = policy.decide({
@@ -551,6 +552,38 @@ class Rules(unittest.TestCase):
         d, gate, _ = evaluate(pr)
         self.assertEqual(d["bucket"], "G")
         self.assertTrue(any(g.startswith("CI last ran") for g in gate))
+
+    def test_green_ci_older_than_develop_changes_to_the_same_area_blocks_the_merge(self):
+        # 2026-12-07: #5235 (a notifications test) and #5290 (the compliance controller) merged on
+        # 5-day-old green runs after develop changed both packages; develop went red on two tests.
+        area = policy.change_area
+        self.assertEqual(area("src/main/java/org/openelisglobal/notifications/rest/NotificationRestController.java"),
+                         "java:notifications")
+        self.assertEqual(area("src/test/java/org/openelisglobal/notifications/rest/NotificationRestControllerSecurityTest.java"),
+                         "java:notifications")
+        self.assertEqual(area("frontend/src/components/admin/Foo.jsx"), "frontend:admin")
+        self.assertEqual(area("frontend/src/App.jsx"), "frontend/src")
+        self.assertIsNone(area("frontend/src/languages/fr.json"))
+        self.assertIsNone(area("frontend/package-lock.json"))
+        pr_paths = ["src/test/java/org/openelisglobal/notifications/rest/NotificationRestControllerSecurityTest.java",
+                    "frontend/src/languages/en.json"]
+        self.assertEqual(policy.develop_overlap(pr_paths, [
+            "src/main/java/org/openelisglobal/notifications/service/PushSubscriptionServiceImpl.java",
+            "frontend/src/languages/en.json", "src/main/java/org/openelisglobal/result/X.java"]),
+            ["java:notifications"])
+        self.assertEqual(policy.develop_overlap(pr_paths, ["frontend/src/languages/fr.json"]), [])
+        pr = make_pr(reviews=[review("kakumba", "APPROVED", "sha2")], reviewer_permissions={"kakumba": "write"},
+                     reviewDecision="APPROVED")
+        d, gate, _ = evaluate(pr, develop_overlap=["java:result"])
+        self.assertEqual(d["bucket"], "G")
+        self.assertNotIn("merge", d["actions"])
+        self.assertTrue(any(g.startswith("CI predates develop changes to java:result") for g in gate))
+        self.assertEqual(evaluate(pr)[0]["bucket"], "A")
+        ci = policy.ci_state(pr["contexts"], RULES["required_checks"], NOW)
+        mine = make_pr(reviews=[review("mozzy11", "APPROVED", "sha2")], mergeStateStatus="CLEAN")
+        self.assertIn("CI predates develop changes to java:result",
+                      policy.approved_merge_blockers(mine, ci, CFG, ["java:result"]))
+        self.assertEqual(policy.approved_merge_blockers(mine, ci, CFG), [])
 
     def test_gate_refuses_moved_head_conflicts_and_threads(self):
         pr = make_pr(reviews=[review("kakumba", "APPROVED", "sha2")], reviewer_permissions={"kakumba": "write"},

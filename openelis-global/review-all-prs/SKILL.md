@@ -38,7 +38,10 @@ the report for the user.
   `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs/`
   with `ledger.json` (every PR this skill touched, across runs),
   `runs/<id>/run.json` + `inventory.json` (one run), `reports/<id>.md`,
-  and `checkouts/` (disposable clones for pushing fixes).
+  and `checkouts/` (disposable clones for pushing fixes). Walk probes and
+  other helpers written during a run go in `runs/<id>/tools/` and its logs
+  in `runs/<id>/`, never the scratchpad: a reboot mid-run on 2026-12-07
+  wiped the probe helpers and stopped every background job.
 - Config: `config.json` next to this file (repositories, excluded authors,
   low-risk and major thresholds, budgets). The scope is
   **DIGI-UW/OpenELIS-Global-2 only** (user, 2026-11-23): `repos` lists it and
@@ -62,7 +65,10 @@ the report for the user.
      `prs.py merge` adds `--admin` and the report names what was bypassed.
      Switch it off with `low_risk.bypass_protection: false`.
    - **Never bypassed, for any PR:** any validation check that is not green
-     (see rule 2); CI older than 14 days; merge conflicts; someone else's
+     (see rule 2); CI older than 14 days; green CI that predates develop
+     changes to the same code area (`CI predates develop changes to
+     java:<package>`: kick it and let CI run again; 2026-12-07, #5235 and
+     #5290 merged on 5-day-old runs and turned develop red); merge conflicts; someone else's
      change request that is not implemented; unresolved review threads; a
      draft; a moved head; a review that is not clean; the "fixed in this run,
      merge next run" rule.
@@ -244,7 +250,11 @@ reason, and the final message names that count.
    kick fixes it.
    Kick a fork PR's CI as soon as its review is recorded, not at the end
    of the run: `python3 -I <skill>/scripts/kick_ci.py <n> ...` does
-   update-branch, waits for the new head and approves its waiting runs.
+   update-branch, waits for the new head, approves its waiting runs and
+   carries the PR's clean review to the new head (`carry_review.py`: only
+   base merges landed and the PR's own patch-id is unchanged; otherwise it
+   says to re-review). Without that carry, 47 reviewed PRs fell into N on
+   2026-12-07 because a review counts only for the head it saw.
    Send waves of 7 or 8 and add the next wave when the queue drops; on
    2026-11-25 the queue held 40 to 60 runs and one E2E status job waited
    over 90 minutes for a runner, so approvals kicked late did not land in
@@ -519,15 +529,16 @@ treat it as an issue for the author.
 **5c. How:**
 - No worktree and no branch in the main checkout. Use a disposable clone
   that shares the main checkout's objects, with the PR branch tracking the
-  fork, registered for cleanup:
+  fork, registered for cleanup, made by one command (every step below is
+  in it; a hand-made clone without the `node_modules` link was blocked at
+  push again on 2026-12-07):
   ```
-  git clone --shared --no-checkout /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2 /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs/checkouts/<repo>-<n>
-  /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/bin/session-track.sh dir <that path>
-  git -C <that path> remote add fork https://github.com/<head repo>.git
-  git -C <that path> fetch fork <head branch>
-  git -C <that path> checkout -b <head branch> --track fork/<head branch>
-  ln -s /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2/frontend/node_modules <that path>/frontend/node_modules
+  <skill>/scripts/fix_clone.sh <n>    # -> claude-work/review-all-prs/checkouts/OpenELIS-Global-2-<n>
   ```
+  It clones with `--shared --no-checkout`, registers the clone with
+  `session-track.sh`, adds the `fork` and `upstream` remotes, checks out
+  the head branch tracking `fork/<branch>`, and links the main checkout's
+  `frontend/node_modules`; rerun on an existing clone, it keeps local commits.
   The `node_modules` link is part of every clone, not only a frontend fix:
   the gate runs `npx --no-install prettier` on the frontend files in the
   push's diff, and a merge of develop brings frontend files into a
@@ -611,6 +622,13 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
 - Always `reconcile` first: a merge loop's `gh pr merge` never reaches the
   ledger, and without it the report counted 9 merges where GitHub showed
   57 (2026-12-02, run 20261130-041750).
+- Before `report`, every PR touched in the run has a `decide` after its
+  last `record`; a recorded review without one shows in N. Run
+  `decide` over the run's keys once kicks and carries are done.
+- When the CI queue cannot clear in the session, end the run as soon as
+  every PR is reviewed and kicked: approvals posted in this run count for a
+  merge only in the next run, so holding the run open merges nothing
+  (2026-12-07: 397 to 451 runs queued, 3 to 5 running).
 - **Issue link check for big PRs** (user, 2026-12-02: "every other PR must
   have a link to the issue being worked on ... created or at least approved
   by a core team member ... review the PR as usual and let me know so that
@@ -684,3 +702,4 @@ right column names the test that pins each row of the user's scenarios.
 | Someone else's change request, not (fully) implemented | Not merged (G or C); left standing | `test_approval_rules` |
 | Change requested, nothing pushed since | C, waiting on the author | plan step |
 | Head moved after your review, conflicts, unresolved threads, draft, CI older than 14 days | Not merged until resolved | `test_gate_refuses_moved_head_conflicts_and_threads`, `test_ci_state` |
+| Green CI that predates develop changes to the same code area | Not merged: kick, let CI run again | `test_green_ci_older_than_develop_changes_to_the_same_area_blocks_the_merge` |

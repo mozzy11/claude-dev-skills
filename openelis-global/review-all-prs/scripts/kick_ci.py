@@ -1,5 +1,8 @@
 """Give a fork PR a fresh CI run: update-branch when it can merge, then approve the new head's waiting runs.
 
+When the head moved, carry_review.py carries the PR's clean review to the new head if
+only base merges landed and the PR's own patch is unchanged.
+
 Usage: python3 -I kick_ci.py <pr number> [<pr number> ...]
 """
 import json
@@ -9,6 +12,7 @@ import time
 
 REPO = "DIGI-UW/OpenELIS-Global-2"
 PRS = "/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/prs.py"
+CARRY = "/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/carry_review.py"
 
 
 def sh(args):
@@ -40,6 +44,9 @@ for n in sys.argv[1:]:
         time.sleep(15)
     ap = sh(["python3", "-I", PRS, "approve-runs", f"{REPO}#{n}"])
     print(f"#{n}: head {h[:10]}; {ap.stdout.strip().replace(chr(10), '; ')[:300]}")
+    if h != before["headRefOid"]:
+        cr = sh(["python3", "-I", CARRY, n])
+        print((cr.stdout or cr.stderr).strip()[:300])
     runs = json.loads(sh(["gh", "api", f"repos/{REPO}/actions/runs?head_sha={h}"]).stdout or "{}").get("workflow_runs", [])
     missing = [w for w in ("01 - Backend", "02 - Frontend", "03 - E2E") if w not in {r["name"] for r in runs}]
     if missing:
