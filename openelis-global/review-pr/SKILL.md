@@ -332,6 +332,15 @@ Run these before reading logic:
   about 2 hours (2026-12-04, #5405: 10,400 tests, killed at the limit just
   after Maven printed its totals). On a kill notice read the log's last
   `Tests run:` total first; rerun only if Maven had not finished.
+  Run the PR's changed test classes first (a named `-Dtest=` list with
+  `ISO_KEEP_COPY=1`, then the same list with the fix reverted in the kept
+  copy as the inversion check), then the full suite: the first two take
+  minutes and carry the verdict, and when `pgrep -f surefire` shows another
+  session's suite the full run takes over 2 hours. A full suite stopped
+  early is reported with its class count and failures (2026-12-07, #5430
+  r2: the full run started first, was stopped at 568 of 1,499 classes after
+  70 minutes beside the author's suite, and only then did the targeted run
+  and the inversion, 82/82 green and 6 red, settle the review).
   The same goes for waiting on the PR's CI before posting: CI's Build + Test
   takes 80 to 90 minutes, so give the background `gh run view` / `gh pr checks
   --watch` waiter `timeout: 7200000` (2026-11-03, #4913: a 70-minute waiter was
