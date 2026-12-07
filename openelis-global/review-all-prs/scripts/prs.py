@@ -203,11 +203,12 @@ def close_linked_issues(live: dict) -> list[str]:
             continue
         still_open, merged_too = prs_naming(repo, n, number)
         if still_open:
-            notes.append(f"#{n} left open: open PR(s) {', '.join(f'#{o}' for o in still_open)} still name it")
+            notes.append(f"#{n} left open: open PR(s) {', '.join(f'#{o}' for o in still_open)} still name it; "
+                         "post its remaining work (SKILL.md §2b)")
             continue
         if merged_too:
             notes.append(f"#{n} left open: a series (merged {', '.join(f'#{o}' for o in merged_too)} too); "
-                         "close it by hand once its work is done")
+                         "post its remaining work, or close it by hand once its work is done")
             continue
         done = gh(["issue", "close", str(n), "--repo", repo, "--reason", "completed",
                    "--comment", f"Fixed by #{number}, merged as {sha[:9]}."], check=False, retries=1)

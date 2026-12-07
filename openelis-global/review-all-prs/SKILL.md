@@ -372,7 +372,14 @@ reason, and the final message names that count.
   #N") or when other open or merged PRs also name it (a series: #3966 has
   open PRs; #3459 had four merged lint PRs while develop still showed 725
   of its ESLint errors). Close a series issue by hand once its work is
-  done. The closing comment is "Fixed by #<pr>, merged as <sha>."; the
+  done. Until then, **define what is left** (user, 2026-12-07: "if PRs did
+  part of the work, ... define the remaining work", "leave them under To
+  Do"): measure it on upstream/develop (the controllers still without a
+  guard, the lint count by rule from develop's Static job, the services
+  still without a test class), then post one comment on the issue with
+  the merged PRs, the done items ticked and a "Remaining" checklist; no
+  label, no status change, the issue stays open. Post a new one only after
+  another PR naming the issue merges. The closing comment is "Fixed by #<pr>, merged as <sha>."; the
   report lists the outcome under each merge. (First backfill, 2026-12-07:
   #2492, #4130 and #5220 closed out of 112 merged PRs; GitHub had left
   #4130 and #5220 open despite "Closes"/"Fixes".)
