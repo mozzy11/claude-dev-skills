@@ -416,7 +416,11 @@ question.
     blocks the push (2026-10-12). Prettier and ESLint on the changed frontend
     files: `claude-work/bin/fe-lint-changed.sh <repo> <base-ref> [<head>]`
     (absolute paths; a hand-built `cd frontend && FILES=$(git diff ...)`
-    with `${=FILES}` raised a permission prompt on 2026-12-04), and for any
+    with `${=FILES}` raised a permission prompt on 2026-12-04). To tell a
+    pre-existing ESLint problem from a new one, `fe-lint-changed.sh
+    --compare <repo> <base-ref> [<head>]` lints each file at both refs
+    through `--stdin` and marks the rules whose count rose; never write
+    `__base_<file>` copies into the checkout (two prompts, 2026-12-07). For any
     Playwright spec or fixture change run `npm --prefix frontend run lint`
     (CI's Static check fails on a single warning, e.g. `.catch(() => {})`;
     2026-10-12, #4685). Run frontend tools through `npm --prefix frontend
