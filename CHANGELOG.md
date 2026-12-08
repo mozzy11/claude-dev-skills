@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-08 retro of 825bf853 (dev updates after the 12-07 headless-review retro) and 2f2e8261 (review-all-prs session tail after 2026-12-07T13:07Z)
+- resolve-issue: "Bash commands that never prompt" near the top: no zsh parameter expansions (`${(f)VAR}`, `${=VAR}`, nested `${${...}}`), no `VAR=$(...)` then a loop, no `cd` chain; one `grep | xargs` pipe or a scratchpad script with its absolute path. Evidence: the three permission-log entries (a4efc26c, 2026-12-08T03:03 to 04:30), a `for f in ${(f)F}` grep loop and two jar inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`. Log cleared.
+- No change from 825bf853 (dev updates ended on "great") or 2f2e8261's tail (#5354 merged by another account while its pins check waited; remaining-work comments posted; ended on "thanks").
+
 ## 2026-12-07 retro of two headless review-pr rounds (#5430 r1: 474bafc4; r2: 6f42f945)
 - review-pr §3: the PR's changed test classes and their inversion check run before the full suite, and a full suite stopped early is reported with its class count and failures. #5430 r2 started the full suite first beside the author's suite, stopped it after 70 minutes at 568 of 1,499 classes, and only then ran the targeted classes (82/82) and the inversion (6 red), which settled the review.
 - Kept: r1's live walk found two real defects (two instrument runs mixed in one stored result; the 1.1, 1.2, 1.1 case ending at 1.2) and r2 confirmed both fixed on the stack. The "Continue" turn in r2 was the session's own fallback wake, not the user; it caught one wrong class count in the posted review, edited in place.
