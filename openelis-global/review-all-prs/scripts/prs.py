@@ -923,12 +923,21 @@ def cmd_decide(args, cfg, st):
     live, facts = _live_facts(key, cfg, st, run, ledger)
     d = facts["decision"]
     rec = rec_for(run, key)
+    # A PR merged or closed earlier keeps how it got there (2026-12-08: a decide over the run's keys
+    # turned #5192's and #5264's "approved-regular" into None in the report).
+    kept = {}
+    if live["state"] in ("MERGED", "CLOSED") and rec.get("bucket") in ("A", "E"):
+        kept = {k: rec[k] for k in ("merge_kind", "why") if rec.get(k)}
+        landed = (ledger["prs"].get(key) or {}).get("merged") or {}
+        if not kept.get("merge_kind") and landed.get("kind"):
+            kept["merge_kind"] = landed["kind"]
     rec.update({
         "bucket": d["bucket"], "actions": d["actions"], "why": d["why"], "merge_kind": d.get("merge_kind"),
         "category": facts["category"], "title": live["title"], "author": live["author"].get("login"),
         "url": live["url"], "ci": facts["ci"]["state"], "decided_at": iso(now_utc()),
         "blockers": [g["text"] for g in facts["gate"]],
     })
+    rec.update(kept)
     st.save_run(run)
     print(json.dumps({
         "bucket": f"{d['bucket']} ({policy.BUCKETS[d['bucket']]})", "actions": d["actions"], "why": d["why"],
@@ -1548,7 +1557,15 @@ def cmd_report(args, cfg, st):
         if not bucket:
             bucket = "F" if plan.get("excluded") else "N"
         buckets[bucket].append((key, pr, rec, ledger["prs"].get(key) or {}))
-    inspected = len(inv["prs"])
+    # A mid-run `inventory` lists open PRs only; the ones merged or closed earlier in the run
+    # still belong in A and E (2026-12-08: the report showed 1 merge where the run made 3).
+    gone = 0
+    for key, rec in run["prs"].items():
+        if key not in inv["prs"] and rec.get("bucket") in ("A", "E") and rec.get("url"):
+            pr = {"url": rec["url"], "title": rec.get("title", ""), "author": {"login": rec.get("author")}}
+            buckets[rec["bucket"]].append((key, pr, rec, ledger["prs"].get(key) or {}))
+            gone += 1
+    inspected = len(inv["prs"]) + gone
     total = sum(len(v) for v in buckets.values())
     reviewed = sum(1 for r in run["prs"].values() if r.get("review") in ("clean", "fixed", "changes"))
     approved = sum(1 for r in run["prs"].values() if "approve" in (r.get("posted") or []))

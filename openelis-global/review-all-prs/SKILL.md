@@ -258,12 +258,26 @@ reason, and the final message names that count.
    Send waves of 7 or 8 and add the next wave when the queue drops; on
    2026-11-25 the queue held 40 to 60 runs and one E2E status job waited
    over 90 minutes for a runner, so approvals kicked late did not land in
-   the session.
+   the session. Start each wave with Bash `run_in_background`, never a
+   trailing `&` (that one sends no completion notice and needs a
+   `kill -0 <pid>` waiter, 2026-12-08). A red PR whose failing tests are
+   ones develop has since fixed is a kick, not a finding: compare the
+   run's `createdAt` with the fix's merge time (2026-12-08: 18 PRs red on
+   runs created before #5428). "GitHub created no <workflow> run" on a
+   head that update-branch did not move cannot be retried in the run; it
+   goes in the report for the next run's kick.
    Batch walks (several PRs merged on one light stack): build the batch ref
    with `<skill>/scripts/build_batch.sh <ref name> <pr>...` (merge-tree on
    upstream/develop, no checkout; a PR it reports as CONFLICT goes to its
    own batch), `git archive` that ref into `claude-work/pr9001`, build the
-   WAR, then `light-stack-up.sh 9001`. A `ReferenceError`
+   WAR, then `light-stack-up.sh 9001`. To put a fix into the copy, first
+   fetch the fix clone's HEAD into the shared checkout
+   (`git fetch <clone> +HEAD:refs/review/pr-<n>-fix`), then write files
+   from that ref: `git show <sha>:<path> > <file>` with a sha the shared
+   checkout lacks empties the file (2026-12-08, #5439). When a batch
+   subset fails in classes no PR touches, run the class alone; green alone
+   means a new plain test in the batch pollutes the fork (memory
+   `project_mock_springcontext_freezes_statics`). A `ReferenceError`
    can come from another PR in the batch (#4737 deleted the then-unused
    `handleResolveAlert` that #4008 starts calling; git merged both
    cleanly): diff the other batch PRs on that file, walk with the binding
@@ -698,7 +712,11 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
 ## 8. Teardown and retro
 
 Tear down as review-pr "Docker teardown" says (`session-cleanup.sh`, every
-stack and clone registered, the `checkouts/` clones included). Then run
+stack and clone registered, the `checkouts/` clones included). Confirm each
+clone's HEAD is in its PR head (`gh api .../compare/<local>...<head>` when
+update-branch moved it), then let `session-cleanup.sh` delete them; a
+hand-written `rm -rf` of several clones raised a permission prompt
+(2026-12-08). Then run
 `session-retro` on this session unless the run is headless (`claude -p`).
 Edit skills only in the skills repository and commit and push every change
 to `mozzy11/claude-dev-skills` at once.
