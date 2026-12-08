@@ -36,6 +36,7 @@ never edits protection settings.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -53,6 +54,9 @@ import policy  # noqa: E402
 
 CONFIG_PATH = HERE.parent / "config.json"
 FORBIDDEN_MERGE_FLAGS = ("--auto",)
+# Every other command reads, changes and rewrites ledger.json or run.json whole, so two at once
+# lose one side's writes (2026-12-08: a kick_ci.py wave dropped four `record`s made beside it).
+UNLOCKED_COMMANDS = ("show", "wait-ci")
 DASHES = (chr(0x2014), chr(0x2013))
 
 
@@ -1820,6 +1824,10 @@ def main(argv=None):
         args.minutes = cfg["ci_wait_minutes"]
     st = State(cfg)
     handler = globals()["cmd_" + args.cmd.replace("-", "_")]
+    if args.cmd not in UNLOCKED_COMMANDS:
+        st.home.mkdir(parents=True, exist_ok=True)
+        lock = open(st.home / ".prs.lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
     try:
         handler(args, cfg, st)
     except GhError as e:
