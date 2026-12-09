@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-12-09 retro of six headless review-pr rounds (#5455: a937846d; #5457: 287dac36; #5459: 0b37b70b; #5463: 399584a1; #5466: 8fe76f08; #5467: 92919d05) and 88d723ca's tail after 2026-12-08T08:03Z
+- review-pr: the never-prompt line now also bans zsh parameter expansions and a `files=$(...)` loop; two permission-log entries from 287dac36 (#5457, bypass mode) looped `for f in ${(f)files}` over git diff output to check en.json keys. The same rule already sat in resolve-issue only.
+- Permission log: nine more entries from a4efc26c (resolve-by-criteria campaign started 2026-12-03), all `${(f)PATHS}` or `VAR=$(...)` chains; that session loaded resolve-issue before the 2026-12-08 rule, so no new rule. Log cleared.
+- No change from the six rounds: none was corrected, the one-browser-call hook denied three calls, and #5459, #5463 and #5466 merged. 88d723ca's tail held one inventory call.
+
 ## 2026-12-08 retro of 88d723ca (review-all-prs run 20261208-060931)
 - review-all-prs prs.py (df6f1b4): every command except `show` and `wait-ci` takes an flock on `.prs.lock`. A kick_ci.py wave rewrote ledger.json beside four `record` calls and dropped them (#3920, #3930, #4828, #5255 re-recorded).
 - review-all-prs prs.py: `report` keeps PRs merged or closed earlier in the run when a mid-run `inventory` lists only open PRs (it showed 1 merge where the run made 3 and 0 of the 2 stale closures), and `decide` on a merged PR keeps its merge kind from the run record or the ledger (a decide over the run's keys had turned #5192's and #5264's "approved-regular" into None).

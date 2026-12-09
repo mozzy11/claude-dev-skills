@@ -20,7 +20,11 @@ them explicitly, so there is nothing to ask about here either.
 Commands that never prompt: absolute paths, no `cd` chain, and container
 names written out in each call, never `C=<name>; docker exec $C ...` (that
 assignment chain raised a permission request in bypass mode, 2026-12-07,
-#5430 review).
+#5430 review). No zsh parameter expansion (`${(f)VAR}`, `${=VAR}`) and no
+`files=$(git diff ...)` followed by a loop over it: pipe once
+(`git diff --name-only ... | xargs ...`) or write a scratchpad script and run
+it by its absolute path (2026-12-09: two such prompts in bypass mode on the
+#5457 review, an en.json key check looping `for f in ${(f)files}`).
 
 > **NON-NEGOTIABLE: FIX EVERY BUG IDENTIFIED WHILE DOING THE WORK (user
 > instruction, restated 2026-09-27 after I listed bugs found in the walk as
