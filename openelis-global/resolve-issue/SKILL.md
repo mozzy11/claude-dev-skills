@@ -439,6 +439,16 @@ inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`).
     `df -h /System/Volumes/Data`; below 10 GB, delete the isolated copy's
     `target/` and old suite logs first. A full disk stops every tool, even the
     shell (2026-10-12).
+  - Docker memory: when a stack you need does not fit, never wait on another
+    session or for a go-ahead. In the same turn, remove stopped containers
+    and images that no running stack uses, go light, and if still short raise
+    Docker Desktop's `MemoryMiB` (recipe: memory
+    `feedback_memory_block_find_a_way`; it restarts Docker, so tell the
+    other sessions first). Say the plan in one line, and restore the old
+    value at cleanup. (2026-12-09, dedb034c: 63 minutes on a watcher, then
+    "sorry youre waititng for what ??" and "find a way to test this and
+    move"; the 10 GB setting outlived the session and the host could not open
+    Chrome the next day.)
   - Live-test on `dev.docker-compose.yml` (never build.docker-compose.yml).
     After `mvn clean install`, `docker restart` fails on the stale WAR mount —
     use `docker compose up -d --force-recreate <webapp-service>` and restart

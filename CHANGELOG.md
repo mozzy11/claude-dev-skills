@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-12-11 retro of dedb034c (iSantePlus mapping campaign, PR #5482 loader fix), 9245075d and 0f9e8356 (headless reviews of #5481 and #5482, skipped), c94e417a (talk reply, already covered by 200bc43)
+- resolve-issue §3 project specifics: a Docker memory block is resolved in the same turn (clean unused containers and images, go light, raise Docker Desktop `MemoryMiB`, restore at cleanup), never by waiting on another session. Evidence: dedb034c 2026-12-09, 63 min on a watcher, "sorry youre waititng for what ??" and "find a way to test this and move"; the 10 GB raise unblocked it, then stayed set until 2026-12-11 while the user "cant even open chrome".
+- Memory: new feedback_memory_block_find_a_way (recipe and restore), linked from the dev-stack hub; project_docker_vm_readonly_kills_postgres records the restart hang recurring on the restore (kill -9 recovered at once) and the MemTotal 0 false start; project_test_results_loader_inactive_dups now records the #5482 fix, the reload API path (Catalog Import has no test-results) and the header-first CSV rule. MEMORY.md compacted from 19.6 KB to 16.2 KB with every entry kept.
+- Kept: the #5482 pipeline ran clean end to end (full suite, live walk through startup and the reload API, CI 19/19 plus E2E, independent review approved with nothing required, merge with a separate branch the user approved for this one PR).
+
 ## 2026-12-10 reply-openelis-talk: every line defensible in plain words
 - §4: the user posts the reply as their own, so each condition or guard rail states in plain words what it prevents, and a bullet never chains conditions without their reasons. Evidence (from the retro of d5cfc18f): the user asked "explain to me this Spring Boot jars" about the thread 1748 bullet that packed three guard rails (version pin, no `@EnableAutoConfiguration`, dependency tree diff) into one sentence.
 
