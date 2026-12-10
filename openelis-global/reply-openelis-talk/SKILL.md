@@ -90,8 +90,10 @@ their local clones, under the same rule.
   stand" recap only when the thread has moved a long way (months, several
   contributors, the code has changed), and then in two or three bullets.
 - **Discourse shape:**
-  - Open with `Hi @handle, <one specific thanks>.` Copy each handle exactly
-    from the post headers. @mention only people who need the notification.
+  - Open with `Hi @handle, <one specific thanks>.` for the one person the
+    reply answers, with the handle copied exactly from the post headers. That
+    is the only ping: name everyone else in plain text ("agreed with Derrick",
+    "Casey, shout if...").
   - Short bold labels (`**On the proposal**`, `**Your questions**`,
     `**Next step**`) instead of headings, with bullets under them. When a list
     has several items, each starts with a bold lead-in word
@@ -101,19 +103,17 @@ their local clones, under the same rule.
 
 ## 6. Hand it over
 
-The final message holds exactly these three parts:
+The final message is the reply and nothing else, inside one fenced block whose
+opening line is four backticks followed by `markdown`, closed by four
+backticks. The copy button then gives raw Discourse markdown, and inline code
+inside survives.
 
-1. One line naming the audience: `Written for: <names> in "<thread title>".`
-2. The reply inside one fenced block whose opening line is four backticks
-   followed by `markdown`, closed by four backticks. The copy button then gives
-   raw Discourse markdown, and inline code inside survives. Nothing but the
-   reply goes inside the block.
-3. Up to three short bullets after the block: recommendations made for the
-   user, work handed to someone, anything left unchecked. Leave this out when
-   there is nothing to flag.
-
-Nothing else: no account of what you read, no summary of the thread outside
-the block. Do not save forum content to memory.
+Nothing outside the block: no "Written for" line (the user rejected it: "dont
+put shit like written for so and so"), no notes or caveats, no account of what
+you read. A recommendation that departs from the spec is handled inside the
+reply ("Casey, shout if this goes against the spec"). If something must reach
+the user (the thread is private, a check failed), say it in one short line
+before the last tool call. Do not save forum content to memory.
 
 ## Example of the target shape
 
@@ -139,7 +139,7 @@ The FHIR store is optional, so the source should fail with a clear message when 
 
 **Next step:** post the source definition here (JSON config, section scoping, the choices above). Once it's agreed, open the PR with unit tests and a Playwright export test.
 
-@avanishkasar, PDF output from a saved definition is still open if you'd like it.
+Avanish, PDF output from a saved definition is still open if you'd like it.
 
 Thanks!
 ````

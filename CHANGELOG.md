@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-10 reply-openelis-talk: the reply alone, one ping
+- §6: the final message is only the copyable block. The talk thread 2533 reply opened with a "Written for" line and closed with check-before-posting notes; the user: "dont put shit like written for so and so. make it natural. just create a response to the thread and probably just ping someone specific". §5: only the person answered is pinged, everyone else is named in plain text; the example's second @mention became a plain name.
+
 ## 2026-12-10 new skill: reply-openelis-talk
 - openelis-global/reply-openelis-talk: "reply to openelis talk <thread link>" fetches every post from Discourse's `/raw/<topic id>`, works out what is still open, checks claims against OpenELIS-Global-2 at upstream/develop (read-only, no checkout), and returns the reply in one four-backtick `markdown` block for the copy button. Built from the talk thread 2307 reply: the user liked the Discourse formatting but wanted it shorter and higher level without losing the important details, so the skill targets 150 to 300 words and carries the condensed version as its example.
 
