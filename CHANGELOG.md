@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-10 reply-openelis-talk: code block again, links wrapped in text
+- §6 back to one three-backtick `markdown` block: the rendered reply had no copy button ("i told you i only need to just press copy and paste"). The forum runs Discourse 2026.12, whose rich editor parses pasted markdown (`markdown-paste` extension) and whose markdown editor renders in the preview, so the formatting stays ("i like the formating, only make the Prs links clickable").
+- §5: every issue, PR, commit or page is a markdown link wrapped in descriptive text, never a bare `#5552` or URL ("all the links should be clickable ... wrap up the actual Prs and issue links"); the title comes from `gh issue view` / `gh pr view`.
+
 ## 2026-12-10 reply-openelis-talk: rendered, never a code block
 - §6 and the description: the reply is the whole final message, rendered in the chat. The user copied the four-backtick block's raw markdown into the Discourse composer and it showed the `**` literally ("please make this rendereable in doscource, now there are ** shit"); a select-and-copy of the rendered message keeps the formatting.
 
