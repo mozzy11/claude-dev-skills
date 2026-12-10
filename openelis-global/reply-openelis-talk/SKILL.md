@@ -1,6 +1,6 @@
 ---
 name: reply-openelis-talk
-description: Draft the user's reply to an OpenELIS Talk (Discourse) thread. Reads the opening post and every comment and reply from the thread link, works out what is still open and who is waiting for an answer, checks every technical claim against the OpenELIS-Global-2 code, and returns a short, high-level, human reply in Discourse markdown inside one code block, so the copy button and a paste are all it takes; every issue and PR is a link wrapped in text. Never posts to the forum. Trigger: "reply to openelis talk <thread link>", "reply to this talk thread", "draft a talk reply".
+description: Draft the user's reply to an OpenELIS Talk (Discourse) thread. Reads the opening post and every comment and reply from the thread link, works out what is still open and who is waiting for an answer, checks every technical claim against the OpenELIS-Global-2 code, and returns a short, high-level, human reply as the whole final message, rendered (never in a code block, whose raw markdown pastes as literal **), with every issue and PR a clickable link wrapped in text. Never posts to the forum. Trigger: "reply to openelis talk <thread link>", "reply to this talk thread", "draft a talk reply".
 ---
 
 # Reply to OpenELIS Talk
@@ -108,17 +108,12 @@ their local clones, under the same rule.
 
 ## 6. Hand it over
 
-The final message is the reply and nothing else, inside one fenced code block
-opened with three backticks and `markdown` (the reply never contains a fence
-of its own). The user presses the block's copy button and pastes: "i only need
-to just press copy and paste". A rendered message has no copy button, so it is
-never the answer.
-
-The forum runs current Discourse (2026.12): its rich text editor parses pasted
-markdown (the `markdown-paste` extension), and its markdown editor shows the
-raw `**` and `[text](url)` in the left pane while the preview and the posted
-reply render them. If the user reports literal `**`, tell them that in one line
-before the last tool call; keep the markdown.
+The final message is the reply and nothing else, as rendered markdown, never
+inside a code block. A code block's copy button gives raw markdown, and the
+user's paste into Discourse showed the `**` literally, twice ("youre repeating
+the same mistake ... when i copy and paste that shit it shows ****"). The user
+selects and copies the rendered text, which keeps the bold, the bullets and the
+clickable links ("kep the format ... but make PRs links clickable").
 
 Nothing else in the message: no "Written for" line (the user rejected it: "dont
 put shit like written for so and so"), no notes or caveats, no account of what
@@ -131,7 +126,8 @@ before the last tool call. Do not save forum content to memory.
 
 Thread: a contributor (icy) proposed a FHIR R4-backed `ReportingSource` and
 asked which resource, date field and row identity to use. A first draft of
-about 600 words was judged too long; this is the length and level wanted:
+about 600 words was judged too long; this is the length and level wanted (fenced here only to show its source;
+deliver it rendered):
 
 ```markdown
 Hi @icy, thanks for going through the code first. A few notes on the plan, then answers to your questions.
