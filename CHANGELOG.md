@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-10 reply-openelis-talk: the user is Moses_Mutesasira
+- §2: posts from `Moses_Mutesasira` are the user's own (an earlier run of this skill), so the reply follows up on the user's last post, answers what came after it and never treats Moses as a third party; the linked post comes first, and other unanswered questions to the user since that post get a short part of the same reply. Evidence: thread 2307 #9, "am the one who post as Moses Mutesasira. so my reply was still from you ... always put into consideration where i reply".
+
 ## 2026-12-10 reply-openelis-talk: confirmed shape
 - The rendered thread 2533 reply (bold labels, bullets, one ping, issue links wrapped in text, about 330 words) drew "great. that was nice". It replaces the icy example as the target shape; §6 keeps the rendered-only rule with its reason and drops the quoted complaints.
 

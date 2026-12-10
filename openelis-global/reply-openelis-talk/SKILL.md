@@ -37,9 +37,17 @@ decide, then deliver the text.
 - Map the thread: the opening ask, what is already answered and by whom, and
   what is still open. A maintainer's answer counts as settled: build on it,
   never restate it.
-- Reply to the latest open questions, addressed to the person who asked them.
-  Pick up an older question only if it is still unanswered and still matters.
-- The user's own earlier posts are their own words: build on them.
+- **The user is `Moses_Mutesasira`.** Every post from that account is theirs,
+  usually an earlier run of this skill. Find the user's last post and where
+  the linked post sits after it: the reply follows up on that post, answers
+  what came after it (a `@Moses_Mutesasira` ping is a question to the user),
+  never restates it, and never treats Moses as a third party (2026-12-10,
+  thread 2307: "am the one who post as Moses Mutesasira ... always put into
+  consideration where i reply").
+- Reply first to the linked post (`.../<id>/<n>`). Other posts after the
+  user's last one that ask the user something and are still unanswered get a
+  short part of the same reply, named in plain text. Pick up an older question
+  only if it is still unanswered and still matters.
 - Mark each question that asks maintainers to decide something (a resource, a
   field, an approach, who takes which piece).
 
