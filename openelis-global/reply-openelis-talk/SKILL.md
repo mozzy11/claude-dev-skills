@@ -79,6 +79,12 @@ their local clones, under the same rule.
   user can change it before posting.
 - Keep: the decision, the reason in a clause, and the exact names a contributor
   needs to act on (classes, config keys, FHIR fields, endpoints).
+- The user posts this under their own name and must be able to defend every
+  line. Each condition or guard rail says in plain words what it prevents
+  ("so Boot's automatic setup never runs"), and a bullet never chains several
+  conditions without their reasons (2026-12-10, thread 1748: the user had to
+  ask "explain to me this Spring Boot jars" about a dense three-condition
+  bullet).
 - Drop: code walkthroughs, line numbers, file paths the reader does not need to
   open, history the thread already shows, summaries of other people's posts,
   hedging.

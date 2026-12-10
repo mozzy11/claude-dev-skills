@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-10 reply-openelis-talk: every line defensible in plain words
+- §4: the user posts the reply as their own, so each condition or guard rail states in plain words what it prevents, and a bullet never chains conditions without their reasons. Evidence (from the retro of d5cfc18f): the user asked "explain to me this Spring Boot jars" about the thread 1748 bullet that packed three guard rails (version pin, no `@EnableAutoConfiguration`, dependency tree diff) into one sentence.
+
 ## 2026-12-10 retro of ten sessions: #5467 review rounds (75674ac5, a72bf8a3, 4597657c, 79f685ce), #5471 review (691cc988), wiki examples page (ec164941), reply-openelis-talk creation (d5cfc18f), GSoC 2027 post and page (34a00240), SATUSEHAT module summary (57acc0f4), 118229fd (no work)
 - review-pr §0: database reads go through `claude-work/bin/oe-sql.sh`, never a typed `docker exec ... psql`. The four #5467 rounds ran 147 direct psql calls and hit 38 column errors (`si.sample_id`, `sr.last_updated`, `o.observation_type_id`, ...); the helper prints real columns on the first miss, and the #5471 round, which used it, recovered at once. The rule sat only deep in the API-probe step.
 - resolve-by-criteria run log: write it with Edit or one `printf >>` in its own call, never tailed onto a `cd && git reset --hard && rm -rf` chain; points at resolve-issue's never-prompt rule. Evidence: the one Bash entry in the permission log (a4efc26c, 2026-12-10 17:36 local).
