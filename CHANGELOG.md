@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-10 reply-openelis-talk: rendered, never a code block
+- §6 and the description: the reply is the whole final message, rendered in the chat. The user copied the four-backtick block's raw markdown into the Discourse composer and it showed the `**` literally ("please make this rendereable in doscource, now there are ** shit"); a select-and-copy of the rendered message keeps the formatting.
+
 ## 2026-12-10 reply-openelis-talk: the reply alone, one ping
 - §6: the final message is only the copyable block. The talk thread 2533 reply opened with a "Written for" line and closed with check-before-posting notes; the user: "dont put shit like written for so and so. make it natural. just create a response to the thread and probably just ping someone specific". §5: only the person answered is pinged, everyone else is named in plain text; the example's second @mention became a plain name.
 

@@ -1,6 +1,6 @@
 ---
 name: reply-openelis-talk
-description: Draft the user's reply to an OpenELIS Talk (Discourse) thread. Reads the opening post and every comment and reply from the thread link, works out what is still open and who is waiting for an answer, checks every technical claim against the OpenELIS-Global-2 code, and returns a short, high-level, human reply in Discourse markdown inside one code block the user copies and pastes. Never posts to the forum. Trigger: "reply to openelis talk <thread link>", "reply to this talk thread", "draft a talk reply".
+description: Draft the user's reply to an OpenELIS Talk (Discourse) thread. Reads the opening post and every comment and reply from the thread link, works out what is still open and who is waiting for an answer, checks every technical claim against the OpenELIS-Global-2 code, and returns a short, high-level, human reply as the whole final message, rendered (never in a code block) so a select-and-copy pastes into Discourse with its formatting. Never posts to the forum. Trigger: "reply to openelis talk <thread link>", "reply to this talk thread", "draft a talk reply".
 ---
 
 # Reply to OpenELIS Talk
@@ -103,12 +103,13 @@ their local clones, under the same rule.
 
 ## 6. Hand it over
 
-The final message is the reply and nothing else, inside one fenced block whose
-opening line is four backticks followed by `markdown`, closed by four
-backticks. The copy button then gives raw Discourse markdown, and inline code
-inside survives.
+The final message is the reply and nothing else, written as plain markdown
+that the chat renders, never inside a code block. The user selects the whole
+message, copies it and pastes it into the Discourse composer, which keeps the
+bold, lists, links and inline code. A code block made the user paste raw
+markdown, and the composer showed the `**` literally ("now there are ** shit").
 
-Nothing outside the block: no "Written for" line (the user rejected it: "dont
+Nothing else in the message: no "Written for" line (the user rejected it: "dont
 put shit like written for so and so"), no notes or caveats, no account of what
 you read. A recommendation that departs from the spec is handled inside the
 reply ("Casey, shout if this goes against the spec"). If something must reach
@@ -119,7 +120,8 @@ before the last tool call. Do not save forum content to memory.
 
 Thread: a contributor (icy) proposed a FHIR R4-backed `ReportingSource` and
 asked which resource, date field and row identity to use. A first draft of
-about 600 words was judged too long; this is the length and level wanted:
+about 600 words was judged too long; this is the length and level wanted
+(fenced here only to show it; deliver it rendered):
 
 ````markdown
 Hi @icy, thanks for going through the code first. A few notes on the plan, then answers to your questions.
