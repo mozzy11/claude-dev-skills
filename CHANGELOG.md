@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-10 new skill: reply-openelis-talk
+- openelis-global/reply-openelis-talk: "reply to openelis talk <thread link>" fetches every post from Discourse's `/raw/<topic id>`, works out what is still open, checks claims against OpenELIS-Global-2 at upstream/develop (read-only, no checkout), and returns the reply in one four-backtick `markdown` block for the copy button. Built from the talk thread 2307 reply: the user liked the Discourse formatting but wanted it shorter and higher level without losing the important details, so the skill targets 150 to 300 words and carries the condensed version as its example.
+
 ## 2026-12-09 retro of six headless review-pr rounds (#5455: a937846d; #5457: 287dac36; #5459: 0b37b70b; #5463: 399584a1; #5466: 8fe76f08; #5467: 92919d05) and 88d723ca's tail after 2026-12-08T08:03Z
 - review-pr: the never-prompt line now also bans zsh parameter expansions and a `files=$(...)` loop; two permission-log entries from 287dac36 (#5457, bypass mode) looped `for f in ${(f)files}` over git diff output to check en.json keys. The same rule already sat in resolve-issue only.
 - Permission log: nine more entries from a4efc26c (resolve-by-criteria campaign started 2026-12-03), all `${(f)PATHS}` or `VAR=$(...)` chains; that session loaded resolve-issue before the 2026-12-08 rule, so no new rule. Log cleared.
