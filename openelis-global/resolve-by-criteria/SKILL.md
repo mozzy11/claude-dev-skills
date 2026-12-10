@@ -169,7 +169,12 @@ here in full. This file only adds what is specific to batch mode.
   decision and reason, then one section per issue updated as it moves
   (`pending` → `reproduced` / `already-resolved` / `not-reproducible` /
   `escalated` / `merged` / `blocked-*`). Update it on every state change,
-  not at the end, so a context reset never loses the campaign.
+  not at the end, so a context reset never loses the campaign. Write to it
+  with Edit, or one `printf ... >> <absolute path>` in its own call; never
+  tail it onto a `cd <repo> && ... git reset --hard ... && rm -rf ...` chain,
+  which raises a prompt no allow rule silences (2026-12-10 permission log,
+  a4efc26c). The `resolve-issue` rule "Bash commands that never prompt"
+  applies to every command here.
 - **Authorship.** Everything is mozzy11 with no AI attribution, with the
   single exception inherited from `review-pr` §0: the independent review
   carries one line showing it came from Claude. It is posted from mozzy11

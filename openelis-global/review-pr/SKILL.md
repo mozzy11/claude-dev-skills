@@ -25,6 +25,13 @@ assignment chain raised a permission request in bypass mode, 2026-12-07,
 (`git diff --name-only ... | xargs ...`) or write a scratchpad script and run
 it by its absolute path (2026-12-09: two such prompts in bypass mode on the
 #5457 review, an en.json key check looping `for f in ${(f)files}`).
+Database reads go through `claude-work/bin/oe-sql.sh "<sql>"` (prefix
+`OE_DB_CONTAINER=<name>` for another stack), never a hand-typed `docker exec
+... psql`: on a wrong column the helper prints the table's real columns, so
+the second query is right. Before the first query on a table, take the names
+from memory `analyzer-run-sql-columns` or `\d` (2026-12-10: four #5467 rounds
+typed `docker exec ... psql` 147 times and hit 38 column errors such as
+`si.sample_id` and `sr.last_updated`; the #5471 round used the helper).
 
 > **NON-NEGOTIABLE: FIX EVERY BUG IDENTIFIED WHILE DOING THE WORK (user
 > instruction, restated 2026-09-27 after I listed bugs found in the walk as

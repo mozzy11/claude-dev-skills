@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-12-10 retro of ten sessions: #5467 review rounds (75674ac5, a72bf8a3, 4597657c, 79f685ce), #5471 review (691cc988), wiki examples page (ec164941), reply-openelis-talk creation (d5cfc18f), GSoC 2027 post and page (34a00240), SATUSEHAT module summary (57acc0f4), 118229fd (no work)
+- review-pr §0: database reads go through `claude-work/bin/oe-sql.sh`, never a typed `docker exec ... psql`. The four #5467 rounds ran 147 direct psql calls and hit 38 column errors (`si.sample_id`, `sr.last_updated`, `o.observation_type_id`, ...); the helper prints real columns on the first miss, and the #5471 round, which used it, recovered at once. The rule sat only deep in the API-probe step.
+- resolve-by-criteria run log: write it with Edit or one `printf >>` in its own call, never tailed onto a `cd && git reset --hard && rm -rf` chain; points at resolve-issue's never-prompt rule. Evidence: the one Bash entry in the permission log (a4efc26c, 2026-12-10 17:36 local).
+- Permission log: read-only Slack search/read tools (118229fd, four prompts) and claude-artifacts read tools (57acc0f4, one prompt on a Claude Doc link) added to the allow list. Log cleared.
+- Memory: analyzer-run-sql-columns gains the new guesses; feedback-be-direct records two more "too much" corrections (ec164941 wiki page, 57acc0f4 summary accepted at 160 words after 935/352/255/352) and the shape for text the user hands on; integration-wiki-section records the stale Confluence editor draft after an API PUT and the `status=draft` check.
+- Kept: the #5467 rounds each found or cleared a real defect (side-nav Enter Order kept the previous order's selections; a saved vector order's requestor renamed on save; both fixed and approved), and the #5471 review confirmed the one-clock fix across time zones. d5cfc18f's reply-openelis-talk corrections were applied in-session (4de9d5f to 690b401). 34a00240 and ec164941 already saved their memories in-session.
+
 ## 2026-12-10 reply-openelis-talk: the user is Moses_Mutesasira
 - §2: posts from `Moses_Mutesasira` are the user's own (an earlier run of this skill), so the reply follows up on the user's last post, answers what came after it and never treats Moses as a third party; the linked post comes first, and other unanswered questions to the user since that post get a short part of the same reply. Evidence: thread 2307 #9, "am the one who post as Moses Mutesasira. so my reply was still from you ... always put into consideration where i reply".
 
