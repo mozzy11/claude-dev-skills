@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-10 reply-openelis-talk: confirmed shape
+- The rendered thread 2533 reply (bold labels, bullets, one ping, issue links wrapped in text, about 330 words) drew "great. that was nice". It replaces the icy example as the target shape; §6 keeps the rendered-only rule with its reason and drops the quoted complaints.
+
 ## 2026-12-10 reply-openelis-talk: rendered for good
 - §6 and the description: the reply is rendered markdown, never a code block. The code-block version pasted literal `**` into Discourse a second time ("youre repeating the same mistake i earlier mentioned"); the user wants the rendered format with clickable issue and PR links. The earlier code-block entry below is superseded.
 

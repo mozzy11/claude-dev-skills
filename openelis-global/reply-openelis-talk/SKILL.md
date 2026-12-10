@@ -109,45 +109,44 @@ their local clones, under the same rule.
 ## 6. Hand it over
 
 The final message is the reply and nothing else, as rendered markdown, never
-inside a code block. A code block's copy button gives raw markdown, and the
-user's paste into Discourse showed the `**` literally, twice ("youre repeating
-the same mistake ... when i copy and paste that shit it shows ****"). The user
-selects and copies the rendered text, which keeps the bold, the bullets and the
-clickable links ("kep the format ... but make PRs links clickable").
+inside a code block. The user selects the rendered text, copies it and pastes
+it into Discourse, which keeps the bold labels, the bullets, the inline code and
+the clickable links. A code block's copy button gives raw markdown, which pasted
+literal `**` into the forum twice before this rule existed.
 
-Nothing else in the message: no "Written for" line (the user rejected it: "dont
-put shit like written for so and so"), no notes or caveats, no account of what
-you read. A recommendation that departs from the spec is handled inside the
-reply ("Casey, shout if this goes against the spec"). If something must reach
-the user (the thread is private, a check failed), say it in one short line
-before the last tool call. Do not save forum content to memory.
+Nothing else in the message: no "Written for" line, no notes or caveats, no
+account of what you read. A recommendation that departs from the spec is
+handled inside the reply ("Casey, shout if this goes against the spec"). If
+something must reach the user (the thread is private, a check failed), say it
+in one short line before the last tool call. Do not save forum content to
+memory.
 
 ## Example of the target shape
 
-Thread: a contributor (icy) proposed a FHIR R4-backed `ReportingSource` and
-asked which resource, date field and row identity to use. A first draft of
-about 600 words was judged too long; this is the length and level wanted (fenced here only to show its source;
-deliver it rendered):
+The reply the user confirmed ("great. that was nice"), thread 2533: a
+contributor offered to build the data model for Reporting Ranges by Method and
+asked five design questions. Note the length, the one ping, the plain-text
+names for everyone else, and the issue links wrapped in text. It is fenced here
+only to show its source; deliver it rendered.
 
 ```markdown
-Hi @icy, thanks for going through the code first. A few notes on the plan, then answers to your questions.
+Hi @mdShahansha, thanks for checking develop before starting. Nobody has claimed the sub-issues or opened a PR yet, so [the data model issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3481) is yours. Here's my take on your questions.
 
-**On the proposal**
-- **Lab-section scope:** no change needed to avoid a 403. `freeze()` fills an empty `labSectionIds` with the user's permitted sections, so the worker always gets a list. That check is our access control, so the FHIR source must apply the frozen sections itself. Our FHIR resources don't carry the lab section today, so please propose how you'd map it (test code back to the local test's section, or a category added in the transform).
-- **`ReportingCatalogService`:** the sample-testing calls already pass for a source that sends no test ids or statuses.
-- **`ReportingView`:** new sources already appear under "Configured reports"; the cards are only the built-in types.
-- **Streaming:** agreed, page through the results and write row by row.
+**Schema**
+- **Existing tables:** agreed with Derrick, extend `method` and `test_method` and create only `test_method_range`.
+- **Classification:** the existing `MANUAL` row becomes `MANUAL` and everything else `USER`; nothing can be `PLUGIN` until a plugin registers. Since `analysis.method_id` points at these rows, block deleting any method an analysis uses, not just linked ones. `method.code` is nullable today, so backfill codes before making it `NOT NULL`.
+- **`is_default`:** keep it beside `source`. It marks the test's default method for order and result entry, while `source` just says why the link exists. Existing links become `USER_ADDED`, and `effective_date` stays as is.
+- **Manual back-fill:** result entry offers every active method when a test has no links, so adding a Manual link to every test would limit those tests to Manual. I'd skip it and treat Manual as always allowed.
 
-**Your questions**
-- **Resource:** `Observation`. We write one per result at every status, the same grain as Sample & Testing. `DiagnosticReport` exists only for finalized analyses, so it would drop pending results.
-- **Date:** `effective` by default, `issued` (release date) as a second date basis. Not `_lastUpdated`: it moves on every re-send.
-- **Identity:** `id` is the Observation id (the result's stable FHIR UUID), `groupId` the Specimen reference (the `basedOn` ServiceRequest when there is none), `eventId` null.
+**Ranges**
+Keep `test_method_range` on (test, method), since a method's reportable range doesn't change with age or sex. When a row exists it overrides only the reporting low/high; otherwise the matching `result_limits` row applies as today. That's the fallback [the range lookup issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3484) should use, as `test` itself has no range fields.
 
-The FHIR store is optional, so the source should fail with a clear message when none is configured.
+**API**
+- **Endpoints:** extend `/rest/test/{testId}/methods` (it already backs the catalog editor's Methods section) rather than adding a parallel `/api/admin/...` set.
+- **Permission:** `TEST_CATALOG_MANAGE` doesn't exist, so use `hasRole('ADMIN')` like the other test catalog endpoints.
+- **Analyzer cascade:** the table is `analyzer_test_map`, keyed on (`analyzer_id`, `analyzer_test_name`), so there's no single mapping id to reference. Store `analyzer_id` on `ANALYZER_AUTO` rows and cascade from that.
 
-**Next step:** post the source definition here (JSON config, section scoping, the choices above). Once it's agreed, open the PR with unit tests and a Playwright export test.
-
-Avanish, PDF output from a saved definition is still open if you'd like it.
+**Next step:** post the migration plan on [the data model issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3481) and open the schema and API as the first PR. [The per-test methods and ranges issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3483) can then build on the catalog editor's existing Methods section. Casey, shout if any of this goes against what you had in mind for the spec.
 
 Thanks!
 ```
