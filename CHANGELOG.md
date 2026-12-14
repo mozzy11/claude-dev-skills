@@ -1,5 +1,13 @@
 # Skill changelog
 
+## 2026-12-14 retro of 046fdfc5 (review-pr self-review of #5509, OGC-1738, Decision: Approve)
+- review-pr lint/format: run CI's own scripts from the PR copy (`npm --prefix <copy>/frontend run lint` and `run check-format`) instead of eslint/prettier with absolute paths. Evidence: from another cwd prettier flagged a file CI's `.prettierignore` (`reports/`) skips and ESLint said "File ignored because outside of base path"; both were false.
+- review-pr Liquibase: for a context switched on after an upgrade, diff a fresh install of the context against a late enable (schema, constraints, indexes, changelog md5, counts, name-resolved rows), plus a second boot and an already-ran DB. Evidence: it showed identical schema but 30 TB tests without PRIMARY components and 330 links without display order, the review's main Optional item.
+- review-pr CI: CI that has not started (all runs queued behind a deep queue) is replaced by the local cheap jobs plus targeted tests and inversion, named in the verification line; a self-review Decision may rest on them, anyone else's Approve still waits for green CI. Evidence: 7 runs queued 50 min behind 344 others.
+- Memory: claude-work `tb-page-walk-recipe.md` updated (late ci_TB enable boots with #5509, browser resave via hidden sampleId, letters-only requester names, jQuery 1.8 has no responseJSON); hub_walks TB line marked as pre-#5509.
+- Kept: inversion per fix (15/27 backend, 2/18 frontend red on base); dropping the status-row label lead after the live walk showed no SAMPLE status history row is written. Slips: three bundled browser-call blocks, all stopped by the one-call hook (no state change).
+- Permission log: one entry from 5f7355a9 (a `${(f)FILES}` loop in a #5492 review), already forbidden at the top of review-pr; cleared.
+
 ## 2026-12-14 retro of 74a763c4 (headless review of openelis-analyzer-bridge #128, skipped)
 - No user corrections; the two failing Maven runs were the intended inversion checks against the Bridge develop parser. Permission log empty. No skill change.
 

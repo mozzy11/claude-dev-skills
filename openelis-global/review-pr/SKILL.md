@@ -299,6 +299,14 @@ Run these before reading logic:
   (dictionary, sample type, test CSVs) runs before that loader: Hibernate
   depends on Liquibase. It finds nothing on a fresh install and never sees
   later loads (#5010, 2026-11-10: the environmental container import).
+  For changesets under a context switched on after an upgrade (`ci_TB`),
+  compare a fresh install of that context with a late enable on the same
+  code: a scratch test in the iso copy that dumps schema, constraints,
+  indexes, changelog (exectype, md5), per-table counts and name-resolved
+  rows for each DB, then a diff; also a second boot and a DB that already
+  ran the context. Backfills that ran before the late rows existed skip
+  them (2026-12-14, #5509: same schema, but 30 TB tests without a PRIMARY
+  result component and 330 sample-type links without a display order).
 - **Workflow files** (`.github/`): for each change, answer "what runs
   differently on the default branch after merge?" — especially anything
   touching image publish names/tags. Prove default-branch equivalence by
@@ -376,6 +384,15 @@ Run these before reading logic:
   A shard rerun (attempt 2) after an unrelated red: arm a Monitor that
   prints each rerun shard's conclusion and exits on the "E2E Gate" job,
   then re-read the commit status before posting (#5121, 2026-11-17).
+  CI that has not started (every run `queued`, a deep repo queue in
+  `actions/runs?status=queued`) is not waited on for hours: run its cheap
+  jobs locally on the head (`mvn -f <copy>/pom.xml spotless:check`, the
+  `npm --prefix` lint and check-format above, the i18n checks' rules on
+  the diff) beside the targeted tests and the inversion, and name the CI
+  state in the verification line. On a self-review the Decision may rest
+  on those, since the merge still waits on CI; on anyone else's PR an
+  Approve still waits for green CI (2026-12-14, #5509: 7 runs queued 50
+  min behind 344 others).
 - A test that fails after you did inversion-style experiments may be running
   **stale bytecode** — rerun in a clean copy before believing it.
 - **Live test: mandatory when the PR is cross-stack, behavior-facing, or
@@ -941,11 +958,15 @@ Run these before reading logic:
     with `UnknownHostException: fhir.openelis.org` in the log means the
     stack's FHIR container is stopped: start it, walk, stop it again (#4747,
     2026-10-15).
-  - Lint a few changed files (CI's `lint` is `eslint --max-warnings=0
-    playwright/`): `<repo>/frontend/node_modules/.bin/eslint -c
-    <repo>/frontend/eslint.config.js --max-warnings=0 <absolute paths>`;
-    `npm --prefix frontend exec eslint` resolves paths from the caller's
-    cwd and finds no files (2026-12-02, #5308).
+  - Lint and format exactly as CI does, from the PR copy:
+    `npm --prefix <copy>/frontend run lint` (CI's `eslint --max-warnings=0
+    playwright/`) and `npm --prefix <copy>/frontend run check-format`
+    (CI's `prettier ./ --check`): `npm run` executes in the prefix folder,
+    so `.prettierignore` and ESLint's base path apply. Absolute paths from
+    another cwd gave two false findings (2026-12-14, #5509: prettier flagged
+    `src/components/reports/...`, which CI's `reports/` ignore line skips,
+    and ESLint said "File ignored because outside of base path");
+    `npm --prefix frontend exec eslint` finds no files (2026-12-02, #5308).
   - Frontend unit tests: `npm --prefix frontend run test -- --run <file>`;
     `npm --prefix frontend exec vitest` runs from the caller's directory,
     misses the vitest config and fails every file (2026-10-12). Run it on
