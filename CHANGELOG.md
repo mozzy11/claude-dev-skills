@@ -5,6 +5,7 @@
 - `~/.claude.json`: the playwright MCP server gets `"timeout": 600000`, so a missed dialog costs 10 min at most (long `filename` walks still fit).
 - Memory: hub_walks gains the legacy-page dialog line.
 - Kept: base-vs-head inversion runs through iso-suite.sh while the walk continued. Permission log: empty.
+- ff9d7b60 (reply-openelis-talk, thread 2520): no user corrections, no tool friction; no change.
 
 ## 2026-12-14 retro of 5f7355a9 (review-all-prs run 20261214-070938, reviewed through 15:00 UTC)
 - review-all-prs §7: before the report, act on everything `decide` shows as N "head moved":
