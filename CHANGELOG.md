@@ -15,6 +15,7 @@
 - The rule never to approve over a standing change request was already enforced by `prs.py review` (94b9c44, earlier today, after the user's message).
 - Memory: project_method_preauthorize_no_widen rewritten. On CommonValidationsRestController (#5505) a method guard did widen the class guard (slice 14/14, inversion 403), the opposite of QCRestController, so it is now "prove with a slice test plus an inversion".
 - Kept: re-verifying a change request live before clearing it (#5426: picker after save, last-entry credit, 6 concurrent reconciles giving one booking, 3 concurrent voids giving one credit, rollback NOT VALID), and frontend inversions (4 of 23 tests red on the pre-fix components).
+- review-all-prs §5c: run spotless apply on every file a fix touches (xml, md), not only Java. Evidence: my test-data XML on #5486 and an AGENTS.md rewrap on #5483 turned CI's Formatting red, because the pre-push gate (~/.claude/hooks/pre-push-gate.sh, a protected path, left for the user) runs spotless only when Java, src/main/resources or pom.xml changed. Both fixed with follow-up pushes (2b8baf175d, 2f642ae690).
 - Permission log: one compound `update-ref -d; rm -rf` call; the skill already puts each cleanup `rm -rf` in its own call. Cleared. Queue: 046fdfc5 already had its retro; dropped.
 
 ## 2026-12-14 retro of 046fdfc5 (review-pr self-review of #5509, OGC-1738, Decision: Approve)

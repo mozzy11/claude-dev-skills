@@ -608,10 +608,15 @@ treat it as an issue for the author.
 - Commit as mozzy11 with a conventional message and no AI trailer. Format
   what you touched inside the clone itself: `mvn -o -q -f <clone>/pom.xml
   com.diffplug.spotless:spotless-maven-plugin:apply
-  '-DspotlessFiles=.*/(NameA|NameB)\.java'` (offline, about 10 s, works on
-  the submodule-less clone), and `npm run format` for the frontend. Copying
-  files into an iso copy, formatting there and copying them back raised four
-  permission prompts on 2026-11-30 (#3923, #3079).
+  '-DspotlessFiles=.*/(NameA|NameB)\.(java|xml|md)'` (offline, about 10 s,
+  works on the submodule-less clone), and `npm run format` for the frontend.
+  Name **every** file you touched, not only the Java. CI's spotless also
+  formats markdown and test-resource XML, and the pre-push gate checks
+  spotless only when Java, `src/main/resources` or `pom.xml` changed.
+  (2026-12-14: test data XML on #5486 and an AGENTS.md line on #5483 passed
+  the gate and turned Formatting red.) Copying files into an iso copy,
+  formatting there and copying them back raised four permission prompts on
+  2026-11-30 (#3923, #3079).
 - Test from the main checkout as review-pr §3 says (`git fetch upstream
   pull/<n>/head:pr-<n>` after the push, `iso-suite.sh` for backend runs),
   never from the clone: its submodules are empty.
