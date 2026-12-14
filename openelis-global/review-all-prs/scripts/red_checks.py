@@ -4,7 +4,8 @@
         For every failing check on each PR, print the check, the run id, INFRA or
         CODE? and the log lines that explain it. INFRA covers artifact downloads
         (Maven Central), network errors and a lost runner (read from the job's
-        annotations, since its log stops mid-step).
+        annotations, since its log stops mid-step). A log with failed tests is
+        always CODE?, with the failing tests listed.
 
     red_checks.py rerun-when-done [--minutes 120] <run id>...
         GitHub refuses `gh run rerun --failed` while any job of a run is still
@@ -28,6 +29,11 @@ INFRA = re.compile(
     re.I,
 )
 SIGNAL = re.compile(r"\[ERROR\]|##\[error\]|FAIL|Tests run:.*Failures: [1-9]|AssertionError|expected", re.I)
+# A test that failed outranks every INFRA phrase: a 3800-test log always holds a
+# "timed out" or a download warning somewhere (2026-12-15: #5516's Backend shard 1
+# failed DBOrderPersisterMergedPatientTest and was called INFRA).
+TEST_FAIL = re.compile(r"There are test failures|<<< (?:FAILURE|ERROR)!|Tests:\s+\d+ failed")
+TEST_LINE = re.compile(r"\[ERROR\]\s{2,}\S+\.\S+:\d+|<<< (?:FAILURE|ERROR)!|Tests:\s+\d+ failed")
 
 
 def sh(args):
@@ -49,8 +55,12 @@ def classify(prs):
             log = sh(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"])
             notes = sh(["gh", "api", f"repos/{REPO}/check-runs/{job_id}/annotations",
                         "--jq", ".[]|.message"]).strip()
-            kind = "INFRA" if INFRA.search(log) or INFRA.search(notes) else "CODE?"
-            lines = [l[29:].strip()[:200] for l in log.splitlines() if SIGNAL.search(l)][:4]
+            if TEST_FAIL.search(log):
+                kind = "CODE?"
+                lines = [l[29:].strip()[:200] for l in log.splitlines() if TEST_LINE.search(l)][:6]
+            else:
+                kind = "INFRA" if INFRA.search(log) or INFRA.search(notes) else "CODE?"
+                lines = [l[29:].strip()[:200] for l in log.splitlines() if SIGNAL.search(l)][:4]
             print(f"{pr}\t{c['name']}\t{kind}\trun {run_id}")
             for l in lines + ([notes[:200]] if notes else []):
                 print(f"\t\t{l}")

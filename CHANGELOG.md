@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-15 review-all-prs red_checks.py (session a5df55f1, after the run)
+- red_checks.py classify: a job log with failed tests (Maven "There are test failures" / "<<< FAILURE!", Jest "Tests: N failed") is always CODE? and lists the failing tests. Evidence: #5516's Backend shard 1 failed DBOrderPersisterMergedPatientTest (1 failure, 2 errors) and was labelled INFRA because a "connection reset" line appeared elsewhere in the 3800-test log.
+
 ## 2026-12-15 retro of a5df55f1 (review-all-prs run 20261214-192106)
 - review-pr CI attribution: a new backend test class that errors in one shard and passes alone depends on seed rows an earlier fixture truncated; list the seed tables its code path reads and replay the shard's preceding classes in order before fixing. Evidence: #5496's first fix covered address parts, a second round found the test catalog, and the author found status_of_sample (13 errors on the PR head in the replayed order, 13/13 after the fix).
 - claude-work/bin/overlay-test.sh prints the surefire "Tests run" line of every class it ran: with `mvn -q` a green run printed no counts, and each of four #5496 runs needed extra calls to read target/surefire-reports.
