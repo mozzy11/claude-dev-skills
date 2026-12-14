@@ -664,6 +664,18 @@ notice ends the wait. Then for each key:
   act.
 - Still running at the deadline: `decide` gives G ("checks still
   running"), and the next run picks it up.
+- Red checks: `python3 -I <skill>/scripts/red_checks.py classify <n>...`
+  marks each failing job INFRA (Maven Central downloads, network, a lost
+  runner read from the job's annotations) or CODE?. Give INFRA one rerun
+  with `red_checks.py rerun-when-done --minutes 120 <run id>...` in the
+  background (GitHub refuses `--failed` while a run is going). A CODE? job
+  gets its log read before anything is said about it.
+- One wait is enough when the queue is the blocker: before a second
+  `wait-ci`, read `gh api "repos/<repo>/actions/runs?status=queued&per_page=1" --jq .total_count`.
+  If it is over about 100 and no key turned green in the first wait, go to
+  §7. The prior-approved PRs keep their approval and merge next run
+  (2026-12-14: two 2-hour waits, 173 queued and 11 running, none of the 56
+  turned green).
 
 ## 7. Report and close the run
 
@@ -680,6 +692,23 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
 - Before `report`, every PR touched in the run has a `decide` after its
   last `record`; a recorded review without one shows in N. Run
   `decide` over the run's keys once kicks and carries are done.
+- Then act on what moved during the run, which `decide` shows as N with
+  "the head moved after the review":
+  - Only base merges landed: run `carry_review.py <n>...`.
+  - Author commits after a change request: the author answered it, so
+    re-review now. Verify every item (a test that fails without the
+    change, or a live probe), reply and resolve each thread, clear the
+    request with `prs.py dismiss`, then approve. Leaving it for the next
+    run keeps the PR blocked on a request that is already met (user,
+    2026-12-14: "if there was a request changes from you or someone else
+    and it was fully addressed, please cancel that request with a
+    comment"; #5426 pushed its fixes an hour after the change request).
+  - Author commits after your approval: review the delta and record
+    `--delta minor` or `substantial`.
+  Then run `prs.py approve-runs` on every reviewed PR whose current head
+  has runs waiting for approval. An author push from a fork leaves its
+  Backend, Frontend and E2E runs in action_required until a maintainer
+  approves them; #5505 waited five hours and #5491 three on 2026-12-14.
 - When the CI queue cannot clear in the session, end the run as soon as
   every PR is reviewed and kicked: approvals posted in this run count for a
   merge only in the next run, so holding the run open merges nothing

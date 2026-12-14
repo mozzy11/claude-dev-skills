@@ -1,5 +1,22 @@
 # Skill changelog
 
+## 2026-12-14 retro of 5f7355a9 (review-all-prs run 20261214-070938, reviewed through 15:00 UTC)
+- review-all-prs §7: before the report, act on everything `decide` shows as N "head moved":
+  - Base merges only: carry the review.
+  - Author commits after a change request: re-review now, verify each item, clear the request with `prs.py dismiss`, then approve.
+  - Author commits after an approval: record the delta.
+  - Then approve waiting fork runs on the current heads of reviewed PRs.
+  Evidence: the user's mid-run message ("if there was a request changes ... fully addressed, please cancel that request with a comment"). #5426 answered its change request at 10:46 and was only caught in the final decide pass. #5505's and #5491's author pushes left their runs in action_required for five and three hours.
+- review-all-prs §6: added `scripts/red_checks.py`:
+  - `classify` reads the job annotations, so a lost runner counts as INFRA; it also matches Maven's "Failed to retrieve plugin descriptor".
+  - `rerun-when-done --minutes N` rejects anything that is not a run id.
+  Evidence: the run-local helper took the minutes as its first argument; called with only a run id, it exited at once and reran nothing. #5353's lost runner read as CODE? because its log stops mid-step.
+- review-all-prs §6: allow one CI wait while the queue is the blocker. Before a second wait, read the queued count; if it is over about 100 and nothing turned green, close the run. Evidence: two 2-hour waits, 173 queued and 11 running, 0 of 56 prior-approved PRs green.
+- The rule never to approve over a standing change request was already enforced by `prs.py review` (94b9c44, earlier today, after the user's message).
+- Memory: project_method_preauthorize_no_widen rewritten. On CommonValidationsRestController (#5505) a method guard did widen the class guard (slice 14/14, inversion 403), the opposite of QCRestController, so it is now "prove with a slice test plus an inversion".
+- Kept: re-verifying a change request live before clearing it (#5426: picker after save, last-entry credit, 6 concurrent reconciles giving one booking, 3 concurrent voids giving one credit, rollback NOT VALID), and frontend inversions (4 of 23 tests red on the pre-fix components).
+- Permission log: one compound `update-ref -d; rm -rf` call; the skill already puts each cleanup `rm -rf` in its own call. Cleared. Queue: 046fdfc5 already had its retro; dropped.
+
 ## 2026-12-14 retro of 046fdfc5 (review-pr self-review of #5509, OGC-1738, Decision: Approve)
 - review-pr lint/format: run CI's own scripts from the PR copy (`npm --prefix <copy>/frontend run lint` and `run check-format`) instead of eslint/prettier with absolute paths. Evidence: from another cwd prettier flagged a file CI's `.prettierignore` (`reports/`) skips and ESLint said "File ignored because outside of base path"; both were false.
 - review-pr Liquibase: for a context switched on after an upgrade, diff a fresh install of the context against a late enable (schema, constraints, indexes, changelog md5, counts, name-resolved rows), plus a second boot and an already-ran DB. Evidence: it showed identical schema but 30 TB tests without PRIMARY components and 330 links without display order, the review's main Optional item.

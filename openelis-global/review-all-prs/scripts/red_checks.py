@@ -1,0 +1,109 @@
+"""Tell infrastructure failures from code failures, and rerun the infrastructure ones.
+
+    red_checks.py classify <pr number>...
+        For every failing check on each PR, print the check, the run id, INFRA or
+        CODE? and the log lines that explain it. INFRA covers artifact downloads
+        (Maven Central), network errors and a lost runner (read from the job's
+        annotations, since its log stops mid-step).
+
+    red_checks.py rerun-when-done [--minutes 120] <run id>...
+        GitHub refuses `gh run rerun --failed` while any job of a run is still
+        going. Poll each run every 60 s until the deadline and rerun its failed
+        jobs once, as soon as it completes with a failure. Start it with Bash
+        run_in_background; it prints one line per run.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+REPO = "DIGI-UW/OpenELIS-Global-2"
+INFRA = re.compile(
+    r"Could not transfer artifact|Could not resolve dependencies|Failed to retrieve plugin descriptor|"
+    r"Connection reset|timed out|503 Service|502 Bad Gateway|ETIMEDOUT|ECONNRESET|"
+    r"runner has received a shutdown|lost communication|No space left on device|rate limit|"
+    r"Unable to download|TLS handshake",
+    re.I,
+)
+SIGNAL = re.compile(r"\[ERROR\]|##\[error\]|FAIL|Tests run:.*Failures: [1-9]|AssertionError|expected", re.I)
+
+
+def sh(args):
+    return subprocess.run(args, text=True, capture_output=True).stdout
+
+
+def classify(prs):
+    for pr in prs:
+        checks = json.loads(sh(["gh", "pr", "checks", str(pr), "--repo", REPO, "--json", "name,state,link"]) or "[]")
+        for c in checks:
+            if c.get("state") not in ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT"):
+                continue
+            link = c.get("link") or ""
+            m = re.search(r"/runs/(\d+)/job/(\d+)", link)
+            if not m:
+                print(f"{pr}\t{c['name']}\t{c['state']}\tno job link {link}")
+                continue
+            run_id, job_id = m.groups()
+            log = sh(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"])
+            notes = sh(["gh", "api", f"repos/{REPO}/check-runs/{job_id}/annotations",
+                        "--jq", ".[]|.message"]).strip()
+            kind = "INFRA" if INFRA.search(log) or INFRA.search(notes) else "CODE?"
+            lines = [l[29:].strip()[:200] for l in log.splitlines() if SIGNAL.search(l)][:4]
+            print(f"{pr}\t{c['name']}\t{kind}\trun {run_id}")
+            for l in lines + ([notes[:200]] if notes else []):
+                print(f"\t\t{l}")
+
+
+def run_status(run_id):
+    out = sh(["gh", "run", "view", run_id, "--repo", REPO, "--json", "status,conclusion"])
+    try:
+        d = json.loads(out)
+        return d.get("status"), d.get("conclusion")
+    except json.JSONDecodeError:
+        return None, None
+
+
+def rerun_when_done(minutes, run_ids):
+    pending = list(run_ids)
+    deadline = time.time() + minutes * 60
+    while pending and time.time() < deadline:
+        for run_id in list(pending):
+            st, concl = run_status(run_id)
+            if st != "completed":
+                continue
+            pending.remove(run_id)
+            if concl in ("success", "skipped", "neutral"):
+                print(f"{run_id} completed {concl}; no rerun needed", flush=True)
+                continue
+            r = subprocess.run(["gh", "run", "rerun", run_id, "--failed", "--repo", REPO],
+                               text=True, capture_output=True)
+            print(f"{run_id} completed {concl}; rerun --failed exit {r.returncode} {r.stderr.strip()[:120]}",
+                  flush=True)
+        if pending:
+            time.sleep(60)
+    for run_id in pending:
+        print(f"{run_id} still running at the deadline; not rerun", flush=True)
+
+
+def main(argv):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("classify")
+    c.add_argument("prs", nargs="+", type=int)
+    r = sub.add_parser("rerun-when-done")
+    r.add_argument("--minutes", type=int, default=120)
+    r.add_argument("runs", nargs="+")
+    a = p.parse_args(argv)
+    if a.cmd == "classify":
+        classify(a.prs)
+    else:
+        bad = [x for x in a.runs if not x.isdigit() or len(x) < 9]
+        if bad:
+            p.error(f"not run ids: {' '.join(bad)}")
+        rerun_when_done(a.minutes, a.runs)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
