@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-15 retro of a5df55f1 (review-all-prs run 20261214-192106)
+- review-pr CI attribution: a new backend test class that errors in one shard and passes alone depends on seed rows an earlier fixture truncated; list the seed tables its code path reads and replay the shard's preceding classes in order before fixing. Evidence: #5496's first fix covered address parts, a second round found the test catalog, and the author found status_of_sample (13 errors on the PR head in the replayed order, 13/13 after the fix).
+- claude-work/bin/overlay-test.sh prints the surefire "Tests run" line of every class it ran: with `mvn -q` a green run printed no counts, and each of four #5496 runs needed extra calls to read target/surefire-reports.
+- Memory: the system_role fixture note now covers status_of_sample, address_part and the test catalog, with the seeding pattern and the replay method; hub_ci gains the intermittent Maven Central failure in the analyzer-components Bridge jobs (#5255, #5492, #5508, #5516).
+- Kept: the gate rescan of the prior-approved PRs surfaced new author comments on #5496 and #5498 in time to act on them in the run. Permission log: empty. No user corrections.
+
 ## 2026-12-14 retro of 063790ea (review-pr second self-review of #5509); 5f7355a9 dropped (43 lines after its 15:00 UTC retro, no user messages)
 - review-pr walk step: on legacy JSP pages (TB, `/api/OpenELIS-Global/*`) an AJAX `alert()` follows Tab, blur or save; snapshot and answer it with `browser_handle_dialog` before any `browser_evaluate`. Evidence: a `browser_evaluate` sent 3 s after Tab out of `#labNo` hung for the MCP's full 1800 s idle timeout; `browser_handle_dialog` cleared it at once.
 - `~/.claude.json`: the playwright MCP server gets `"timeout": 600000`, so a missed dialog costs 10 min at most (long `filename` walks still fit).

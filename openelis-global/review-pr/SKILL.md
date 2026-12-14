@@ -1070,8 +1070,16 @@ Run these before reading logic:
   with and without the PR (git archive both refs, symlinked node_modules) to
   find the spec it used to share a shard with (#4720, 2026-10-14: ogc-1423
   relied on ogc-1420 refreshing a cached list; memory
-  `project_e2e_shard_order_dependency`). A failure that repeats on a rerun of
-  the failed jobs is not a flake. Once a run is rerun, `runs/<id>/jobs` lists only the
+  `project_e2e_shard_order_dependency`). The backend has the same trap: a
+  new test class that errors in one shard and passes alone depends on seed
+  rows an earlier fixture truncated. List every seed table its code path
+  reads, then replay the classes the shard log ran before it (`Running
+  org...` lines) in front of it with `overlay-test.sh` and
+  `-Dsurefire.runOrder=alphabetical` when they sort first; fix all the
+  tables in one commit and show the PR head failing in that order (#5496,
+  2026-12-14: a one-polluter replay found two of three tables; memory
+  `project_test_fixtures_replace_system_role`). A failure that repeats on a
+  rerun of the failed jobs is not a flake. Once a run is rerun, `runs/<id>/jobs` lists only the
   latest attempt: read `runs/<id>/attempts/1/jobs`, and fetch each 15 MB job
   log in its own `run_in_background` call (#5098 r3: a two-log loop hit the
   10-minute limit). Take the run and job ids as two `grep -oE` matches,
