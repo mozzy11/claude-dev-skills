@@ -759,6 +759,12 @@ Run these before reading logic:
     r2: six such waits). Leave a dirty form with `browser_run_code_unsafe`
     that calls `page.once('dialog', d => d.accept())` before `page.goto`,
     and read the new page in the next call, never by re-running (hub_walks).
+    Legacy JSP pages (`/api/OpenELIS-Global/*`, the TB page) raise `alert()`
+    from AJAX after a Tab, blur or save; a `browser_evaluate` sent before it
+    is answered hangs for the MCP's whole idle timeout (2026-12-14, #5509 r2:
+    30 min after Tab out of the lab number). After such an action take a
+    scoped snapshot first and answer any modal state with
+    `browser_handle_dialog`, then evaluate.
     Results entry saves one row per Save button, each with its own
     e-signature; a row left unsaved is not a dropped save. Seed setup data
     (orders, results) with a scratch spec instead: a config in the

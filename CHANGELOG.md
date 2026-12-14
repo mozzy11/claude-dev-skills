@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-14 retro of 063790ea (review-pr second self-review of #5509); 5f7355a9 dropped (43 lines after its 15:00 UTC retro, no user messages)
+- review-pr walk step: on legacy JSP pages (TB, `/api/OpenELIS-Global/*`) an AJAX `alert()` follows Tab, blur or save; snapshot and answer it with `browser_handle_dialog` before any `browser_evaluate`. Evidence: a `browser_evaluate` sent 3 s after Tab out of `#labNo` hung for the MCP's full 1800 s idle timeout; `browser_handle_dialog` cleared it at once.
+- `~/.claude.json`: the playwright MCP server gets `"timeout": 600000`, so a missed dialog costs 10 min at most (long `filename` walks still fit).
+- Memory: hub_walks gains the legacy-page dialog line.
+- Kept: base-vs-head inversion runs through iso-suite.sh while the walk continued. Permission log: empty.
+
 ## 2026-12-14 retro of 5f7355a9 (review-all-prs run 20261214-070938, reviewed through 15:00 UTC)
 - review-all-prs §7: before the report, act on everything `decide` shows as N "head moved":
   - Base merges only: carry the review.
