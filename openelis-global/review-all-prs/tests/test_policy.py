@@ -500,6 +500,21 @@ class Rules(unittest.TestCase):
         self.assertEqual(policy.apply_override("major", "regular", "small feat"), ("regular", None))
         self.assertEqual(policy.apply_override("low-risk", "regular", None), ("regular", None))
 
+    def test_no_approval_over_a_standing_change_request(self):
+        me = CFG["self_login"]
+        cases = [
+            ([review("kakumba", "CHANGES_REQUESTED", "sha1")], ["kakumba"]),
+            ([review(me, "CHANGES_REQUESTED", "sha1")], [policy.norm_login(me)]),
+            ([review("kakumba", "CHANGES_REQUESTED", "sha1"),
+              review("kakumba", "DISMISSED", "sha1", "2026-11-21T00:00:00Z")], []),
+            ([review("kakumba", "CHANGES_REQUESTED", "sha1"),
+              review("kakumba", "APPROVED", "sha2", "2026-11-21T00:00:00Z")], []),
+            ([review("kakumba", "CHANGES_REQUESTED", "sha1"),
+              review("kakumba", "COMMENTED", "sha2", "2026-11-21T00:00:00Z")], ["kakumba"]),
+        ]
+        for reviews, want in cases:
+            self.assertEqual(policy.standing_change_requests(make_pr(reviews=reviews)), want, reviews)
+
     def test_approval_rules(self):
         base = dict(reviewDecision="APPROVED")
         cases = [

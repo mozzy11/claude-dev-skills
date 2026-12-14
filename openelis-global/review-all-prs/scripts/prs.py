@@ -982,6 +982,11 @@ def cmd_review(args, cfg, st):
             if v["verdict"] != "ok":
                 die(f"refused: a big PR without a core-approved issue is never approved ({v['why']}); "
                     "fix its nits and list it for the user")
+        standing = policy.standing_change_requests(live)
+        if standing:
+            die(f"refused: changes requested by {', '.join(standing)} still stand on {key}; once every item is "
+                "addressed and verified, clear each with `prs.py dismiss` (a comment naming the commits), "
+                "otherwise do not approve")
     me = policy.norm_login(cfg["self_login"])
     dup = [
         r for r in live["reviews"]

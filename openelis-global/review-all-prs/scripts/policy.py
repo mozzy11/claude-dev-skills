@@ -397,6 +397,24 @@ def approval_analysis(
     return result
 
 
+def standing_change_requests(pr: dict) -> list[str]:
+    """Reviewers, ours included, whose latest decisive review requests changes.
+
+    An approval is never posted over one (user, 2026-12-14: "dont approve a PR
+    when theres still a requested change"). A change request whose every item
+    is addressed and verified is dismissed first, with a comment naming the
+    commits (prs.py dismiss); one that is not stays and the PR is not approved.
+    """
+    author = norm_login(pr["author"].get("login"))
+    latest: dict[str, str] = {}
+    for r in sorted(pr.get("reviews") or [], key=lambda r: r.get("submittedAt") or ""):
+        who = norm_login((r.get("author") or {}).get("login"))
+        if not who or who == author or r.get("state") not in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            continue
+        latest[who] = r["state"]
+    return sorted(w for w, s in latest.items() if s == "CHANGES_REQUESTED")
+
+
 def self_approved_head(pr: dict, cfg: dict) -> bool:
     me = norm_login(cfg["self_login"])
     return any(

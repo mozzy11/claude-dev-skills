@@ -86,6 +86,15 @@ the report for the user.
      timeline for good, so it must be accurate. Anything not implemented, or
      a request that is a judgement call rather than a defect, stays: report
      it in G or C. Excluded PRs are never touched.
+     **This covers your own change requests too, and comes before any
+     approval** (user, 2026-12-14: "if there was a request changes from you
+     or some one else and it was full addresed, please cancel that request
+     with a comments so that the PR can merge. dont approve a PR when theres
+     still a requested change"). `prs.py review --event approve` refuses
+     while any reviewer's latest decisive review is a change request
+     (`policy.standing_change_requests`): dismiss each addressed one first,
+     yours with `--reviewer mozzy11`, and leave the PR unapproved while one
+     is not addressed.
    - **Regular and major PRs never bypass anything else.** Never `--auto`,
      never toggle `enforce_admins`, never edit branch protection or
      rulesets, never resolve a thread you did not act on or verify as
