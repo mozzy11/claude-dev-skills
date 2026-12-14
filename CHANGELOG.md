@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-14 retro of 74a763c4 (headless review of openelis-analyzer-bridge #128, skipped)
+- No user corrections; the two failing Maven runs were the intended inversion checks against the Bridge develop parser. Permission log empty. No skill change.
+
 ## 2026-12-14 retro of a4efc26c (resolve-by-criteria campaign, reviewed through 2026-12-14T09:45Z, still running); dedb034c dropped (76 lines after its 12-11 retro, no user messages)
 - resolve-issue spec hygiene: before the first push, list every literal the diff removes from frontend/src and every value rendered differently (Yes/No for a boolean, a test id built from a translated label) and grep specs, page objects and fixtures for each. Evidence: #5481 lost two CI rounds after the review (`toHaveText("false")`, `all-permissions-All-Lab-Units`).
 - resolve-issue release-tools: an extra stack brought up for one walk (HIE, FHIR store, review clone) comes down right after it, and tc-reap.sh runs after every backend suite. Evidence: "are you done with testing the openmrs openelis hie ?? ... please remove the containers" (12-09) and "who use the postgress contaiers ??" (12-10).
