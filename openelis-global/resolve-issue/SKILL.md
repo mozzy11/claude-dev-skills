@@ -201,7 +201,12 @@ inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`).
   browser after each walk, stop Vite, isolated containers and JVMs between
   uses, and stop an isolated stack's webapp and frontend before a
   spotless-docker run (the Docker VM is 7.6 GB); reopen when the next step
-  needs them.
+  needs them. An extra stack brought up for one walk (the OpenMRS + OpenELIS
+  HIE, a FHIR store, a review clone) comes down with `down -v` right after
+  that walk, and `claude-work/bin/tc-reap.sh` runs after every backend suite
+  (2026-12-09/10: "are you done with testing the openmrs openelis hie ??
+  ... please remove the containers", then "who use the postgress contaiers
+  ?? if not needed please remove them", about leftover testcontainers).
 - **Status updates in plain words.** At every phase end and whenever the user
   asks, give a short status block that names the next pipeline step
   explicitly (for example "the independent review runs next") and spells
@@ -326,7 +331,14 @@ inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`).
   text** (a toast, label or message), grep `frontend/playwright` and
   `frontend/cypress` for the old text and update every spec and helper in the
   same commit (2026-10-14: the save-toast change broke three vector demo
-  specs in CI, #4731).
+  specs in CI, #4731). Do it mechanically before the first push: list every
+  literal the diff removes from `frontend/src` (`git show <sha> --
+  frontend/src | grep '^-'`) and every value a component now renders
+  differently (a boolean shown as Yes/No, a `data-testid` or id built from a
+  now-translated label), then grep specs, page objects and fixtures for each
+  (2026-12-10, #5481: the reviewer found four stale selectors, CI then found
+  two more, `toHaveText("false")` and `all-permissions-All-Lab-Units`, at
+  about 90 minutes per round).
 - **After moving a constant into a package, re-read every assertion that
   compared the two copies**: once the second side imports the first, the test
   compares an object with itself and checks nothing (2026-11-17, #5105 review:
@@ -729,7 +741,12 @@ each of which has bitten:
      each data state (no records, existing records created before the
      change, legacy or null values in the touched columns); each role and
      config gate on and off; and each locale-sensitive or date-sensitive
-     input when the change touches formatting.
+     input when the change touches formatting. On a tabbed or multi-step
+     form (order entry: Enter Order, Collect, Label & Store, Prepare
+     Samples), go forward, back to the first tab and forward again in every
+     lane, and check that what was entered is still there (2026-12-09, the
+     user found that going back to Enter Order dropped the chosen tests and
+     panels; no walk had gone backwards).
    - *Lab data shapes, whenever results, validation or a report are
      touched* (2026-10-15, OGC-932: the user asked twice; this walk found a
      unit breaking mid-word, "<LOD" printing blank and an aliquot crashing

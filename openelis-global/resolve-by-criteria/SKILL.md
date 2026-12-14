@@ -276,6 +276,13 @@ For each eligible issue, in order:
 
 ### 3a. Re-check state
 
+- **New assignments join the list.** At every resume, every status the user
+  asks for, and before picking the next issue, rerun the criteria JQL plus
+  `assignee = currentUser() AND statusCategory != Done` (minus the user's
+  exclusions). Add each new key to the run log's worklist with its verdict,
+  and name the additions in the status (2026-12-07: "please refrect all the
+  newly assigned to me"; 2026-12-14: "also include all the new issues
+  assigned to me in your to do list").
 - `getJiraIssue` again. Skip (log `skipped: state changed`) if the status,
   assignee or parent no longer match the criteria, or if someone else has
   commented that they are on it.
