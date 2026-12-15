@@ -360,6 +360,10 @@ Run these before reading logic:
   r2: the full run started first, was stopped at 568 of 1,499 classes after
   70 minutes beside the author's suite, and only then did the targeted run
   and the inversion, 82/82 green and 6 red, settle the review).
+  A class red in a long `-Dtest=` list and green when rerun alone is
+  order pollution between test classes: rerun every red class alone before
+  reading it, and let CI's green shards stand for the order CI uses
+  (2026-12-15, #5525: 37 errors in a 49-class list, all green alone).
   The same goes for waiting on the PR's CI before posting: CI's Build + Test
   takes 80 to 90 minutes, so give the background `gh run view` / `gh pr checks
   --watch` waiter `timeout: 7200000` (2026-11-03, #4913: a 70-minute waiter was
@@ -788,9 +792,11 @@ Run these before reading logic:
     `browser_take_screenshot` a bare filename (a scratchpad path is refused,
     #4728) and check where it landed: the MCP's root follows the session's
     cwd, so from the product checkout the PNG and the page/console files
-    land in the repo root and its `.playwright-mcp` (#4831, 2026-10-26);
-    move what you keep to `claude-work`. `session-cleanup.sh` deletes the
-    `.playwright-mcp` files this session's transcript names; never sweep
+    land in the repo root and its `.playwright-mcp` (#4831, 2026-10-26),
+    and from `claude-work` in `claude-work/.playwright-mcp` (downloads such
+    as `LH-*.pdf` too; #5525, 2026-12-15); move what you keep to
+    `claude-work`. `session-cleanup.sh` deletes the `.playwright-mcp` files
+    this session's transcript names, under both roots; never sweep
     them by a name glob or by time, since a parallel session writes there
     too (#5016, 2026-11-11: `LH-*.pdf` swept up three of the author's
     certificates), and never with an `rm` loop in Bash (a variable `rm`

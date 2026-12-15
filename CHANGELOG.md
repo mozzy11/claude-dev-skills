@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-12-15 retro of ccd1e007 (review-pr self-review of #5525, OGC-1745)
+- claude-work/bin/session-cleanup.sh sweeps the transcript-named `.playwright-mcp` files under both the checkout and claude-work: the MCP root follows the session's cwd. Evidence: started from claude-work, the cleanup printed "removed 0 Playwright MCP files" and left 192 (page snapshots, LH-DEV01260000000001370.pdf, captured save bodies) in claude-work/.playwright-mcp.
+- review-pr MCP files line: names claude-work/.playwright-mcp as the second root, downloads included. Evidence: `ls .../OpenELIS-Global-2/.playwright-mcp/LH-DEV01260000000001370.pdf: No such file or directory`.
+- review-pr targeted run: a class red in a long `-Dtest=` list and green alone is order pollution between classes; rerun the red ones alone before reading them. Evidence: 49 classes, 570 tests, 1 failure and 36 errors; ComplianceCertificateGate 8/8, EnvironmentalReportPrintDetails 6/6, ComplianceDashboardQueryService 21/21 and SamplePatientEntryRestController 25/25 alone.
+- Memory: new order-save-capture-without-send (rejecting fetch wrapper captures a save body, edit and curl-replay, staleSave lastupdated) and mcp-files-root-claude-work.
+- Kept: the fix-revert inversion copy (13 of 154 red, at least one per fix) and the API probes of save shapes the UI cannot send settled the review. Permission log: 2 entries from session a4efc26c (cd chains), left for that session's retro. No user corrections.
+
 ## 2026-12-15 review-all-prs standing change requests (session a5df55f1, user request)
 - New scripts/standing_crs.py lists every standing change request on open PRs outside the core team, with commits pushed after it, open threads, and whether a later mozzy11 review already re-checked it. SKILL.md runs it at the start of a run and before the report, and every VERIFY line is verified and dismissed before any approval. Evidence: user, 2026-12-15, "before you approve, cancel all fully addressed and tested Change Requests".
 - An item the author answered without a code change is not addressed, even when a project guide backs the answer; it goes to the user in G. Evidence: #5267, Agaba-derrick's integration-test request answered with backend-testing-best-practices.md line 18.
