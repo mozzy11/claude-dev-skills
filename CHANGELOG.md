@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-15 review-all-prs standing change requests (session a5df55f1, user request)
+- New scripts/standing_crs.py lists every standing change request on open PRs outside the core team, with commits pushed after it, open threads, and whether a later mozzy11 review already re-checked it. SKILL.md runs it at the start of a run and before the report, and every VERIFY line is verified and dismissed before any approval. Evidence: user, 2026-12-15, "before you approve, cancel all fully addressed and tested Change Requests".
+- An item the author answered without a code change is not addressed, even when a project guide backs the answer; it goes to the user in G. Evidence: #5267, Agaba-derrick's integration-test request answered with backend-testing-best-practices.md line 18.
+
 ## 2026-12-15 review-all-prs red_checks.py (session a5df55f1, after the run)
 - red_checks.py classify: a job log with failed tests (Maven "There are test failures" / "<<< FAILURE!", Jest "Tests: N failed") is always CODE? and lists the failing tests. Evidence: #5516's Backend shard 1 failed DBOrderPersisterMergedPatientTest (1 failure, 2 errors) and was labelled INFRA because a "connection reset" line appeared elsewhere in the 3800-test log.
 

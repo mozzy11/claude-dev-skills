@@ -94,7 +94,17 @@ the report for the user.
      while any reviewer's latest decisive review is a change request
      (`policy.standing_change_requests`): dismiss each addressed one first,
      yours with `--reviewer mozzy11`, and leave the PR unapproved while one
-     is not addressed.
+     is not addressed. Find them all with
+     `python3 -I <skill>/scripts/standing_crs.py` at the start of every run
+     (§1) and again before the report (§7); every `VERIFY` line is worked
+     in that run: each item checked on the head, by a test that fails
+     without the change or by a live probe, its thread replied to and
+     resolved, then the dismissal (user, 2026-12-15: "before you approve,
+     cancel all fully addressed and tested Change Requests"). An item the
+     author answered without changing the code is not addressed, even when
+     a project guide backs the answer: it goes to the user in G with the
+     guide line (#5267: Agaba-derrick asked for an integration test,
+     the author cited `backend-testing-best-practices.md` line 18).
    - **Regular and major PRs never bypass anything else.** Never `--auto`,
      never toggle `enforce_admins`, never edit branch protection or
      rulesets, never resolve a thread you did not act on or verify as
@@ -172,6 +182,7 @@ prs.py run-start      # resumes an open run younger than 12 h, else starts a new
 prs.py inventory      # every open PR + branch rules + merged history; ~5 min for ~230 PRs (Bash timeout 600000)
 prs.py plan           # one line per PR: step, category, CI, approvals, hints, in processing order
 prs.py stale          # conflicting PRs whose author has been inactive > 90 days; close each with close-stale (§4)
+standing_crs.py       # every standing change request; work each VERIFY line before approving anything (§0 rule 1)
 ```
 
 - A resumed run keeps its id and start time, so the "this run" rules hold
@@ -687,6 +698,7 @@ notice ends the wait. Then for each key:
 ```
 prs.py reconcile    # records PRs you merged outside prs.py (merge loops, by hand) as A in the run and ledger
 prs.py issue-check  # flags big PRs without an approved issue (section I)
+standing_crs.py     # again: a request answered during the run is cleared now, not next run
 prs.py report       # sections A to I from the run records, written to reports/<id>.md
 prs.py run-end      # stores each PR's state in the ledger for the next run
 ```
