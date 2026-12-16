@@ -973,7 +973,7 @@ def cmd_review(args, cfg, st):
     ledger = st.ledger()
     live = fetch_live(repo, number)
     _refuse_excluded(live, cfg)
-    if args.sha and args.sha != live["headRefOid"]:
+    if args.sha and not live["headRefOid"].startswith(args.sha):
         die(f"refused: the head is now {live['headRefOid'][:9]}, not {args.sha[:9]}; review the new commits first")
     state = {"approve": "APPROVED", "request-changes": "CHANGES_REQUESTED", "comment": "COMMENTED"}[args.event]
     if args.event == "approve":
