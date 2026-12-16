@@ -578,10 +578,12 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
           (approval_analysis), self_approved_head, fixed_this_run, open_issues,
           rules {required_approvals, thread_resolution}, threads_nonblocking,
           issue_ok (a regular or major PR merges only on a valid issue)
-    A regular or major PR merges on a valid issue and an approval of the
-    current head, yours from this run included (user, 2026-12-16: "for PRs
-    where no change request, nitpicks worked on, please merge if they have
-    valid issues"; the ones without "need my approval").
+    A regular or major PR merges on a valid issue and your own approval of
+    the current head, from this run or earlier; someone else's approval
+    never stands in for it (user, 2026-12-16: "for PRs where no change
+    request, nitpicks worked on, please merge if they have valid issues";
+    "even for Big PRs with a valid issue ... approved by me (claude), please
+    merge. dont trust someone else's approval").
     Each blocker is {code, text}; code is one of policy, review, ci, admin,
     protection. Only protection blockers (required approvals, code owners,
     a BLOCKED or BEHIND merge state) can be bypassed, and only for low-risk
@@ -649,7 +651,7 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
     category = ctx.get("category")
     if needs_issue(category, cfg, live.get("author")) and not ctx.get("issue_ok"):
         add("policy", NO_VALID_ISSUE)
-    elif category in ("regular", "major") and not (approval.get("counts") or ctx.get("self_approved_head")):
+    elif category in ("regular", "major") and not ctx.get("self_approved_head"):
         add("policy", "no approval of the current head")
     elif category == "low-risk" and ctx.get("fixed_this_run"):
         add("policy", "fixed in this run: the merge waits for the next run")
@@ -797,8 +799,7 @@ def decide(f: dict) -> dict:
                        "checks still running: approved, the merge waits for green" if ci == "pending" else "no CI ran on the head")
         if admin:
             return out("G", approve, "; ".join(admin))
-        why = "valid issue, review clean, no change request, checks green"
-        why += "; approved before this run" if f.get("approval_counts") else "; approved in this run"
+        why = "valid issue, review clean, no change request, checks green, your approval of the head"
         return out("A", approve + ["merge"], why, merge_kind=kind)
 
     return out("G", [], f"unknown category {category!r}")

@@ -159,15 +159,15 @@ the report for the user.
    excluded, because resolve-issue owns them. `prs.py review/close/
    update-branch/approve-runs` refuse excluded PRs. To add a person, add
    `{"login": ..., "names": [...]}` to the list.
-4. **The approval a regular or big PR merges on** is your approval of
-   the current head, posted in this run or earlier (user, 2026-12-16:
-   "please merge if they have valid issues"), or another maintainer's
-   latest decisive review from before this run (not dismissed, not
-   followed by their own change request, from a person with write,
-   maintain or admin access who is not the author) when what landed after
-   it is nothing, base merges, your recorded fixes, or author commits you
-   reviewed and recorded as `--delta minor`. Either way the PR also needs
-   a valid issue (§7 issue check) and a clean review of the head.
+4. **The approval a regular or big PR merges on is yours alone**: your
+   approval of the current head, posted in this run or earlier. Someone
+   else's approval never stands in for it, however senior (user,
+   2026-12-16: "even for Big PRs with a valid issue, as long all nitpicks
+   are fixed or the change request is fully addressed, and ci is green and
+   its approved by me (claude), please merge. dont trust someone else's
+   approval"). New commits after your approval need your review and a new
+   approval of that head. The PR also needs a valid issue (§7 issue check,
+   bots exempt) and your clean review of the head.
 5. **Low-risk is mechanical** (`policy.classify`). You can raise a category
    (`record --category major --why ...`). You can lower major to regular
    only with a reason. You can never make a PR low-risk by hand. When unsure,
@@ -228,7 +228,7 @@ then the step below, then `prs.py decide <key>`, then carry out its actions
 (user, 2026-11-25: "why would you miss reviewing this PR #5083? ... please
 review all PRs, except from the core team"; the old cap of 6 left 97 PRs in
 N). `deep_review_budget` is 10000, so nothing is `[queued: budget]`. Work in
-plan order: previously approved regular PRs first, then re-reviews, majors,
+plan order: PRs you already approved first, then re-reviews, majors,
 then never-reviewed PRs, oldest first. A run that outlives a session resumes
 from the ledger (`run-start` within 12 h) and carries on where it stopped;
 the report's N section lists only what the run truly did not reach, with the
@@ -671,7 +671,7 @@ then `--issue-fixed I<n>` for each issue the commit fixes.
 recorded issue is fixed (`--issue-fixed` for any still open). Review the
 whole updated diff for anything new, including author pushes since. Record
 `--review clean --sha <head>`, then `decide`. A low-risk PR merges as
-**after-fix**. A regular PR with a prior approval merges as approved-regular.
+**after-fix**. A regular or big PR on a valid issue is approved and merges as approved-regular or approved-major.
 A PR with issues left stays in C.
 
 ## 6. CI sweep (after the per-PR loop)
@@ -805,7 +805,7 @@ right column names the test that pins each row of the user's scenarios.
 
 | Situation | Outcome | Test |
 |---|---|---|
-| Regular on a valid issue, approved before the run, requested changes addressed, review clean, every check green, mergeable | Approve if not yet on this head, then merge (A, approved-regular) | `test_01` |
+| Regular on a valid issue, requested changes addressed, review clean, every check green, mergeable (another reviewer's approval does not count) | Approve if not yet on this head, then merge on your own approval (A, approved-regular) | `test_01` |
 | Regular on a valid issue, minor issues you fixed this run | wait-ci; green → re-check your commits → approve → merge (A) | `test_02` |
 | A human's regular or big PR without a valid issue (no Jira key, no GitHub issue the core team opened or assigned) | Reviewed and nits fixed; never approved or merged (B), listed for the user's approval; nothing about the issue is posted on the PR | `test_03`, `test_03a`, `test_04a`, `test_11` |
 | Author inactive more than 90 days and the PR has merge conflicts (not core team, not a bot) | `prs.py close-stale` with its standard comment (E) | user, 2026-12-02 |
@@ -824,7 +824,7 @@ right column names the test that pins each row of the user's scenarios.
 | Low-risk, clean, checks green, only branch-protection rules unmet (code owners, review decision, BLOCKED/BEHIND) | Merge with `--admin`, bypass named in the report (A) | `test_12` |
 | Low-risk with red CI, conflicts, a change request, open threads or a draft | Never bypassed: G or C | `test_12b` |
 | Regular or major with branch-protection rules unmet | G with the unmet rule; never bypassed | `test_12c` |
-| Approval followed by author commits | Review the delta: `--delta minor` keeps the approval, substantial needs a new one (next run) | `test_approval_rules` |
+| Your approval followed by author commits | Review the new commits; approve the new head, then merge on green | `test_04b`, `test_approval_rules` |
 | Someone else's change request, every item verifiably implemented | `prs.py dismiss` with the evidence commit, then decide as usual | user, 2026-11-25 |
 | Someone else's change request, not (fully) implemented | Not merged (G or C); left standing | `test_approval_rules` |
 | Change requested, nothing pushed since | C, waiting on the author | plan step |

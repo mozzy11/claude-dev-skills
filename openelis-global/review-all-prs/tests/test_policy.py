@@ -170,7 +170,8 @@ PR4902_BODY = """Bumps the github-actions group with 6 updates in the / director
 
 
 class Scenarios(unittest.TestCase):
-    def test_01_previously_approved_bug_fix_merges(self):
+    def test_01_merge_needs_your_own_approval_never_someone_elses(self):
+        # user, 2026-12-16: "approved by me (claude), please merge. dont trust someone else's approval"
         pr = make_pr(
             reviews=[review("kakumba", "CHANGES_REQUESTED", "sha1", "2026-11-05T09:00:00Z"),
                      review("kakumba", "APPROVED", "sha2", BEFORE)],
@@ -178,10 +179,13 @@ class Scenarios(unittest.TestCase):
         )
         d, gate, category = evaluate(pr)
         self.assertEqual(category, "regular")
-        self.assertEqual(gate, [])
-        self.assertEqual(d["bucket"], "A")
-        self.assertIn("merge", d["actions"])
+        self.assertEqual(gate, ["no approval of the current head"])
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]))
         self.assertEqual(d["merge_kind"], "approved-regular")
+        mine = dict(pr, reviews=pr["reviews"] + [review("mozzy11", "APPROVED", "sha2", DURING)])
+        d, gate, _ = evaluate(mine)
+        self.assertEqual(gate, [])
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["merge"]))
 
     def test_02_previously_approved_with_minor_fix_merges_after_ci(self):
         pr = make_pr(reviews=[review("kakumba", "APPROVED", "sha2")], reviewer_permissions={"kakumba": "write"},
@@ -200,12 +204,15 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(d["bucket"], "G")
         self.assertIn("wait-ci", d["actions"])
         d, gate, _ = evaluate(fixed, fixes=[{"sha": "fix1", "run": "run2"}])
-        self.assertEqual(gate, [])
-        self.assertEqual(d["bucket"], "A")
+        self.assertEqual(gate, ["no approval of the current head"])
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]))
         reapproved = dict(fixed, reviews=pr["reviews"] + [review("kakumba", "APPROVED", "fix1", DURING)])
         d, gate, _ = evaluate(reapproved, fixes=[{"sha": "fix1", "run": "run2"}])
-        self.assertEqual(gate, [], "an in-run re-approval must not void the approval from before the run (#4008)")
-        self.assertEqual(d["bucket"], "A")
+        self.assertEqual(gate, ["no approval of the current head"], "another reviewer's approval never stands in for yours")
+        mine = dict(fixed, reviews=pr["reviews"] + [review("mozzy11", "APPROVED", "fix1", DURING)])
+        d, gate, _ = evaluate(mine, fixes=[{"sha": "fix1", "run": "run2"}])
+        self.assertEqual(gate, [])
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["merge"]))
         after_cr = dict(fixed, reviews=[review("kakumba", "CHANGES_REQUESTED", "sha2"),
                                         review("kakumba", "APPROVED", "fix1", DURING)])
         d, gate, _ = evaluate(after_cr, fixes=[{"sha": "fix1", "run": "run2"}])
@@ -240,7 +247,12 @@ class Scenarios(unittest.TestCase):
         pr = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2")],
                                  reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
         d, gate, category = evaluate(pr, issue_ok=True)
-        self.assertEqual((category, d["bucket"], d.get("merge_kind")), ("major", "A", "approved-major"))
+        self.assertEqual((category, d["bucket"], d.get("merge_kind"), d["actions"]),
+                         ("major", "A", "approved-major", ["approve", "merge"]))
+        self.assertEqual(gate, ["no approval of the current head"])
+        mine = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2"), review("mozzy11", "APPROVED", "sha2", DURING)],
+                                   reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
+        d, gate, _ = evaluate(mine, issue_ok=True)
         self.assertEqual(gate, [])
 
     def test_03c_major_on_approved_issue_is_approved_and_merged_in_the_same_run(self):
