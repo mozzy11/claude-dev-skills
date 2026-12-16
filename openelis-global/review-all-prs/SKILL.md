@@ -465,8 +465,15 @@ possible"): an `openelis-bot` PR whose files are all locale files
 (`config.json` `translation_globs`) and never the English source strings
 (`en.json`, `message_en.properties`). Review it as data: every file parses,
 no key outside `en.json`, every changed value keeps `en.json`'s
-placeholders (ICU plural keywords and branch text aside). Then approve it
-and merge it on green in the same run. A shape problem in the source
+placeholders (ICU plural keywords and branch text aside):
+`git fetch upstream +pull/<n>/head:refs/review/pr-<n>`, then
+`python3 -I <skill>/scripts/tx_check.py <main checkout> $(git merge-base upstream/develop refs/review/pr-<n>) refs/review/pr-<n>`
+(an ICU parser; a regex check counted translated plural branch text as a
+renamed argument and a posted comment had to be corrected, #5444,
+2026-12-16). Then approve it and merge it on green in the same run. A
+renamed argument in a locale the app loads (en_GB, en_LK, en_PG and every
+non-English file; en-US reads `en.json`) blocks the PR: one plain comment
+naming the keys for a Transifex fix, then C. A shape problem in the source
 strings (memory `project_transifex_plural_shape`) goes to the report, not
 onto the bot's PR.
 
@@ -650,7 +657,7 @@ treat it as an issue for the author.
   formatting there and copying them back raised four permission prompts on
   2026-11-30 (#3923, #3079).
 - Test from the main checkout as review-pr §3 says (`git fetch upstream
-  pull/<n>/head:pr-<n>` after the push, `iso-suite.sh` for backend runs),
+  +pull/<n>/head:pr-<n>` after the push, `iso-suite.sh` for backend runs),
   never from the clone: its submodules are empty.
 - Push without force: `git -C <that path> push fork HEAD:<head branch>`.
   If it is rejected, the author pushed meanwhile: fetch, re-review, and

@@ -341,9 +341,13 @@ Run these before reading logic:
   25-minute rerun),
   and the frontend suite with `npm --prefix frontend run test`. `<repo>` is
   always the main checkout with the PR fetched as a ref
-  (`git fetch upstream pull/N/head:pr-N`), never a fork clone made for
+  (`git fetch upstream +pull/N/head:pr-N`, then check `git rev-parse pr-N`
+  equals the live head), never a fork clone made for
   pushing: its submodules are empty (2026-10-28, #4864: 1 failure + 150
   errors in 12 analyzer/harness classes, 162/162 green from the main checkout).
+  Without the `+` a fetch into an existing ref can leave it on the old head
+  with no visible error (2026-12-16, #5444: a data check ran on the previous
+  head and was recorded against it).
   Start it with Bash `run_in_background` right after the read and let its
   completion notice end the wait; a Monitor caps at 10 minutes, and on #4771
   (2026-10-20) four re-armed Monitors covered one 50-minute suite. Give it
@@ -699,7 +703,7 @@ Run these before reading logic:
 
   ```bash
   N=<pr-number>
-  git fetch upstream "pull/$N/head:pr-$N"
+  git fetch upstream "+pull/$N/head:pr-$N"
   W="$(dirname "$PWD")/OpenELIS-pr-$N"
   git worktree add "$W" "pr-$N"
   mvn -f "$W/pom.xml" clean install -DskipTests -Dmaven.test.skip=true
