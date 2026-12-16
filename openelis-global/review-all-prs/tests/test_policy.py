@@ -76,7 +76,7 @@ def review(login, state, sha, at=BEFORE):
 
 
 def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="run2", open_issues=0,
-             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=False, develop_overlap=()):
+             delta=None, override=None, why=None, rules=RULES, cfg=CFG, issue_ok=True, develop_overlap=()):
     """Mirror prs.facts_for with plain data: returns (decision, hard gate blockers, category)."""
     cls = policy.classify(pr, CFG)
     category, _ = policy.apply_override(cls["category"], override, why)
@@ -96,6 +96,7 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "open_issues": open_issues,
         "rules": rules,
         "issue_ok": issue_ok,
+        "self_approved_head": self_ok,
         "develop_overlap": list(develop_overlap),
     }
     gate = policy.merge_gate(dict(pr, ci=ci), ctx, cfg)
@@ -108,7 +109,7 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "category": category, "review": review_result, "ci": ci["state"], "approval_counts": approval["counts"],
         "fixed_this_run": fixed_this_run, "prior_fixes": prior, "open_issues": open_issues,
         "self_approved_head": self_ok, "admin_blockers": admin, "bypass": [g["text"] for g in bypassed],
-        "issue_ok": issue_ok,
+        "issue_needed": policy.needs_issue(category, cfg), "issue_ok": issue_ok,
     })
     return d, [g["text"] for g in hard], category
 
@@ -208,7 +209,8 @@ class Scenarios(unittest.TestCase):
         after_cr = dict(fixed, reviews=[review("kakumba", "CHANGES_REQUESTED", "sha2"),
                                         review("kakumba", "APPROVED", "fix1", DURING)])
         d, gate, _ = evaluate(after_cr, fixes=[{"sha": "fix1", "run": "run2"}])
-        self.assertIn("no qualifying approval from before this run", gate)
+        self.assertIn("no approval of the current head", gate)
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]))
 
     def _major_feature(self, **kw):
         files = [{"path": f"frontend/src/components/x/F{i}.js"} for i in range(8)] + [
@@ -220,15 +222,15 @@ class Scenarios(unittest.TestCase):
     def test_03_major_without_approved_issue_is_approved_not_merged(self):
         pr = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2")],
                                  reviewer_permissions={"kakumba": "write"}, reviewDecision="APPROVED")
-        d, gate, category = evaluate(pr)
+        d, gate, category = evaluate(pr, issue_ok=False)
         self.assertEqual(category, "major")
         self.assertEqual((d["bucket"], d["actions"]), ("B", []))
-        self.assertIn("major change without a core-approved issue: left open for your manual merge", gate)
+        self.assertIn(policy.NO_VALID_ISSUE, gate)
 
     def test_03a_major_without_approved_issue_never_gets_an_issue_comment(self):
         # user, 2026-12-02: never comment on a PR about its issue; only tell the user
         for result in ("clean", "changes", "waiting-on-author"):
-            d, _, _ = evaluate(self._major_feature(), review_result=result)
+            d, _, _ = evaluate(self._major_feature(), review_result=result, issue_ok=False)
             self.assertFalse(any("issue" in a for a in d["actions"]), (result, d["actions"]))
             self.assertNotIn("merge", d["actions"])
             self.assertNotIn("approve", d["actions"])
@@ -241,14 +243,16 @@ class Scenarios(unittest.TestCase):
         self.assertEqual((category, d["bucket"], d.get("merge_kind")), ("major", "A", "approved-major"))
         self.assertEqual(gate, [])
 
-    def test_03c_major_on_approved_issue_needs_an_approval_from_before_the_run(self):
+    def test_03c_major_on_approved_issue_is_approved_and_merged_in_the_same_run(self):
+        # user, 2026-12-16: "for PRs where no change request, nitpicks worked on, please merge if they have valid issues"
         d, gate, _ = evaluate(self._major_feature(), issue_ok=True)
-        self.assertEqual((d["bucket"], d["actions"]), ("G", ["approve"]))
-        self.assertIn("no qualifying approval from before this run", gate)
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]))
+        self.assertIn("no approval of the current head", gate)
         pr = self._major_feature(reviews=[review("mozzy11", "APPROVED", "sha2", DURING)],
                                  reviewer_permissions={"mozzy11": "admin"}, reviewDecision="APPROVED")
         d, gate, _ = evaluate(pr, issue_ok=True)
-        self.assertNotIn("merge", d["actions"])
+        self.assertEqual(gate, [])
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["merge"]))
 
     def test_03d_major_on_approved_issue_never_bypasses_protection(self):
         pr = self._major_feature(reviews=[review("kakumba", "APPROVED", "sha2")],
@@ -258,25 +262,48 @@ class Scenarios(unittest.TestCase):
         self.assertNotIn("merge", d["actions"])
         self.assertTrue(any("BLOCKED" in g for g in gate))
 
-    def test_04_new_regular_pr_is_approved_not_merged(self):
+    def test_04_new_pr_on_a_valid_issue_is_approved_and_merged_on_green(self):
         pr = make_pr(title="feat(reports): add a site column to the export", additions=70, deletions=5)
         d, gate, category = evaluate(pr)
         self.assertEqual(category, "regular")
-        self.assertEqual(d["bucket"], "G")
-        self.assertEqual(d["actions"], ["approve"])
-        self.assertIn("no qualifying approval from before this run", gate)
+        self.assertEqual((d["bucket"], d["actions"], d["merge_kind"]), ("A", ["approve", "merge"], "approved-regular"))
+        self.assertIn("no approval of the current head", gate)
+        pending = copy.deepcopy(GREEN)
+        pending[2].update(status="IN_PROGRESS", conclusion=None)
+        d, _, _ = evaluate(dict(pr, contexts=pending))
+        self.assertEqual((d["bucket"], d["actions"]), ("G", ["approve", "wait-ci"]))
         big = make_pr(title="feat(reports): new export builder", additions=500, deletions=20)
-        d, gate, category = evaluate(big)
+        d, gate, category = evaluate(big, issue_ok=False)
         self.assertEqual((category, d["bucket"], d["actions"]), ("major", "B", []))
         d, gate, category = evaluate(big, issue_ok=True)
-        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "G", ["approve"]))
+        self.assertEqual((category, d["bucket"], d["actions"]), ("major", "A", ["approve", "merge"]))
 
-    def test_04b_approval_given_during_this_run_never_counts(self):
+    def test_04a_regular_pr_without_a_valid_issue_is_left_for_the_user(self):
+        # user, 2026-12-16: "the only PRs you didn't merge are the ones which don't have a valid issue
+        # either jira or github, those need my approval"
+        pr = make_pr(reviews=[review("kakumba", "APPROVED", "sha2")], reviewer_permissions={"kakumba": "write"},
+                     reviewDecision="APPROVED")
+        d, gate, category = evaluate(pr, issue_ok=False)
+        self.assertEqual((category, d["bucket"], d["actions"]), ("regular", "B", []))
+        self.assertIn(policy.NO_VALID_ISSUE, gate)
+        for result in ("fixed", "clean"):
+            d, _, _ = evaluate(pr, review_result=result, reviewed_sha="sha2", issue_ok=False)
+            self.assertNotIn("approve", d["actions"])
+            self.assertNotIn("merge", d["actions"])
+        self.assertFalse(policy.needs_issue("low-risk", CFG))
+        d, gate, _ = evaluate(LODASH, issue_ok=False)
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]))
+
+    def test_04b_your_approval_given_during_this_run_counts_for_the_merge(self):
         pr = make_pr(reviews=[review("mozzy11", "APPROVED", "sha2", DURING)], reviewer_permissions={"mozzy11": "admin"},
                      reviewDecision="APPROVED")
         d, gate, _ = evaluate(pr)
-        self.assertEqual(d["bucket"], "G")
-        self.assertNotIn("merge", d["actions"])
+        self.assertEqual(gate, [])
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["merge"]))
+        older = make_pr(reviews=[review("mozzy11", "APPROVED", "sha1", DURING)], reviewer_permissions={"mozzy11": "admin"},
+                        reviewDecision="APPROVED")
+        _, gate, _ = evaluate(older)
+        self.assertIn("no approval of the current head", gate)
 
     def test_05_new_dependabot_pr_without_issues_merges_on_first_run(self):
         self.assertEqual(policy.classify(LODASH, CFG)["category"], "low-risk")
@@ -377,19 +404,17 @@ class Scenarios(unittest.TestCase):
         cls = policy.classify(spring, CFG)
         self.assertEqual(cls["category"], "major")
         self.assertTrue(any("spring-webmvc" in b for b in cls["low_risk_blockers"]))
-        d, gate, _ = evaluate(spring)
+        d, gate, _ = evaluate(spring, issue_ok=False)
         self.assertEqual(d["bucket"], "B")
         self.assertNotIn("merge", d["actions"])
         actions = dependabot_pr("build(deps): bump the github-actions group across 1 directory with 6 updates",
                                 PR4902_BODY, [f".github/workflows/w{i}.yml" for i in range(6)])
         self.assertEqual(policy.classify(actions, CFG)["category"], "regular")
-        d, gate, _ = evaluate(actions)
-        self.assertEqual(d["bucket"], "G")
-        self.assertNotIn("merge", d["actions"])
         approved = dict(actions, reviews=[review("kakumba", "APPROVED", "dsha1")], reviewer_permissions={"kakumba": "write"},
                         reviewDecision="APPROVED")
-        d, gate, _ = evaluate(approved)
-        self.assertEqual(d["bucket"], "A")
+        for pr in (actions, approved):
+            d, gate, _ = evaluate(pr, issue_ok=False)
+            self.assertEqual((d["bucket"], d["actions"]), ("B", []), "a bot bump that is not low-risk has no issue: the user approves it")
 
     def test_12_low_risk_merges_past_branch_protection(self):
         """User decision 2026-11-23: low-risk maintenance may bypass admin rules."""

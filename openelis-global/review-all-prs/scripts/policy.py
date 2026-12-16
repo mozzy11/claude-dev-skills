@@ -17,7 +17,7 @@ from datetime import datetime
 
 BUCKETS = {
     "A": "Successfully merged",
-    "B": "Big PRs awaiting your decision (no core-approved issue; reviewed and nits fixed, not approved)",
+    "B": "PRs awaiting your approval (no valid Jira or core-approved GitHub issue; reviewed and nits fixed, not approved)",
     "C": "Awaiting further changes",
     "D": "Fixed and waiting for CI (re-evaluated on the next run)",
     "E": "Closed as outdated or superseded",
@@ -28,6 +28,17 @@ BUCKETS = {
 
 CATEGORY_RANK = {"low-risk": 0, "regular": 1, "major": 2}
 OK_CONCLUSIONS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
+NO_VALID_ISSUE = ("no valid issue (a Jira key, or a GitHub issue the core team opened or assigned to the author): "
+                  "reviewed and nits fixed, never approved or merged; left for your approval")
+
+
+def needs_issue(category: str | None, cfg: dict) -> bool:
+    """Regular and major PRs are approved and merged only on a valid issue
+    (config issue_check.categories); low-risk maintenance is exempt (user,
+    2026-12-02 for big PRs, widened to every PR on 2026-12-16: "the only PRs
+    you didn't merge are the ones which don't have a valid issue either jira
+    or github, those need my approval")."""
+    return category in cfg["issue_check"]["categories"]
 
 
 # ---------------------------------------------------------------- basics
@@ -562,9 +573,13 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
     live: state, isDraft, baseRefName, defaultBranch, headRefOid, mergeable,
           mergeStateStatus, reviewDecision, unresolved_threads, ci (ci_state)
     ctx:  excluded, ledger_merged, category, review, reviewed_sha, approval
-          (approval_analysis), fixed_this_run, open_issues, rules
-          {required_approvals, thread_resolution}, threads_nonblocking,
-          issue_ok (a major PR merges like a regular one only when true)
+          (approval_analysis), self_approved_head, fixed_this_run, open_issues,
+          rules {required_approvals, thread_resolution}, threads_nonblocking,
+          issue_ok (a regular or major PR merges only on a valid issue)
+    A regular or major PR merges on a valid issue and an approval of the
+    current head, yours from this run included (user, 2026-12-16: "for PRs
+    where no change request, nitpicks worked on, please merge if they have
+    valid issues"; the ones without "need my approval").
     Each blocker is {code, text}; code is one of policy, review, ci, admin,
     protection. Only protection blockers (required approvals, code owners,
     a BLOCKED or BEHIND merge state) can be bypassed, and only for low-risk
@@ -630,10 +645,10 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
         add("admin", f"{threads} unresolved review thread(s)")
 
     category = ctx.get("category")
-    if category == "major" and not ctx.get("issue_ok"):
-        add("policy", "major change without a core-approved issue: left open for your manual merge")
-    elif category in ("regular", "major") and not approval.get("counts"):
-        add("policy", "no qualifying approval from before this run")
+    if needs_issue(category, cfg) and not ctx.get("issue_ok"):
+        add("policy", NO_VALID_ISSUE)
+    elif category in ("regular", "major") and not (approval.get("counts") or ctx.get("self_approved_head")):
+        add("policy", "no approval of the current head")
     elif category == "low-risk" and ctx.get("fixed_this_run"):
         add("policy", "fixed in this run: the merge waits for the next run")
     elif category not in CATEGORY_RANK:
@@ -712,12 +727,15 @@ def decide(f: dict) -> dict:
     f: excluded, closed, merged, draft, category, review (clean | fixed |
        changes | waiting-on-author | not-reviewed), ci (green | pending |
        failing | none), approval_counts, fixed_this_run, prior_fixes,
-       open_issues, self_approved_head, admin_blockers [text], issue_ok (a major
-       PR links a Jira key or a GitHub issue the core team opened or assigned)
+       open_issues, self_approved_head, admin_blockers [text], issue_needed
+       (needs_issue), issue_ok (it links a Jira key or a GitHub issue the core
+       team opened or assigned)
     actions: approve, request-changes, merge, wait-ci (in order)
-    A big PR without a core-approved issue is reviewed and its nits fixed, but
-    never approved or merged: it goes to B and the user decides (user,
-    2026-12-02). Nothing is ever posted on the PR about its issue.
+    A regular or big PR without a valid issue is reviewed and its nits fixed,
+    but never approved or merged: it goes to B and the user approves it (user,
+    2026-12-02 for big PRs, every PR since 2026-12-16). Nothing is ever posted
+    on the PR about its issue. With a valid issue, a clean review and green
+    checks it is approved and merged in the same run.
     """
 
     def out(bucket, actions, why, **extra):
@@ -763,24 +781,22 @@ def decide(f: dict) -> dict:
             why += "; bypassing branch protection: " + "; ".join(f["bypass"])
         return out("A", approve + ["merge"], why, merge_kind=kind, bypass=list(f.get("bypass") or []))
 
-    if category == "regular" or (category == "major" and f.get("issue_ok")):
+    if category in ("regular", "major") and f.get("issue_needed", category == "major") and not f.get("issue_ok"):
+        return out("B", [], NO_VALID_ISSUE)
+
+    if category in ("regular", "major"):
         kind = "approved-regular" if category == "regular" else "approved-major"
         if review == "fixed":
-            return out("G", ["wait-ci"], "minor fixes pushed in this run: re-check after CI, then merge if the prior approval still counts")
+            return out("G", ["wait-ci"], "minor fixes pushed in this run: once CI is green on them, review the fix commits, approve and merge")
         if ci == "failing":
             return out("G", [], "required checks failing")
         if ci in ("pending", "none"):
-            return out("G", ["wait-ci"] if ci == "pending" else [], "required checks still running" if ci == "pending" else "no CI ran on the head")
-        if not f.get("approval_counts"):
-            return out("G", approve, "no qualifying approval from before this run: approved now, mergeable on the next run if the head is unchanged")
+            return out("G", approve + ["wait-ci"] if ci == "pending" else approve,
+                       "checks still running: approved, the merge waits for green" if ci == "pending" else "no CI ran on the head")
         if admin:
             return out("G", approve, "; ".join(admin))
-        why = "previously approved, review clean, checks green"
-        if category == "major":
-            why = "big PR on a core-approved issue; " + why
+        why = "valid issue, review clean, no change request, checks green"
+        why += "; approved before this run" if f.get("approval_counts") else "; approved in this run"
         return out("A", approve + ["merge"], why, merge_kind=kind)
-
-    if category == "major":
-        return out("B", [],"big PR without a core-approved issue: nits fixed, never approved or merged by this skill; you decide")
 
     return out("G", [], f"unknown category {category!r}")

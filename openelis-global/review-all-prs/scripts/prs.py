@@ -570,12 +570,13 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
     open_issues = sum(1 for i in entry.get("issues") or [] if i.get("status") == "open")
     self_approved = policy.self_approved_head(live, cfg)
     gate_live = dict(live, ci=ci)
-    issue = issue_verdict(live, cfg, entry) if category == "major" and not excluded else None
+    issue = issue_verdict(live, cfg, entry) if policy.needs_issue(category, cfg) and not excluded else None
     if issue:
         run["prs"].setdefault(key, {})["issue_check"] = issue
     issue_ok = bool(issue and issue["verdict"] == "ok")
     ctx = {
         "issue_ok": issue_ok,
+        "self_approved_head": policy.self_approved_head(live, cfg),
         "excluded": excluded,
         "ledger_merged": entry.get("state") == "merged",
         "category": category,
@@ -608,6 +609,7 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
         "self_approved_head": self_approved,
         "admin_blockers": admin,
         "bypass": [g["text"] for g in bypassed],
+        "issue_needed": policy.needs_issue(category, cfg),
         "issue_ok": issue_ok,
     })
     return {
@@ -977,11 +979,11 @@ def cmd_review(args, cfg, st):
     if args.event == "approve":
         entry0 = ledger["prs"].get(key) or {}
         category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
-        if category in cfg["issue_check"]["categories"]:
+        if policy.needs_issue(category, cfg):
             v = issue_verdict(live, cfg, entry0)
             if v["verdict"] != "ok":
-                die(f"refused: a big PR without a core-approved issue is never approved ({v['why']}); "
-                    "fix its nits and list it for the user")
+                die(f"refused: a PR without a valid issue is never approved ({v['why']}); "
+                    "fix its nits and list it for the user, who approves it")
         standing = policy.standing_change_requests(live)
         if standing:
             die(f"refused: changes requested by {', '.join(standing)} still stand on {key}; once every item is "
@@ -1369,10 +1371,10 @@ def cmd_merge_approved(args, cfg, st):
         blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green" else None)
         entry0 = ledger_now.get(key) or {}
         category, _, _ = category_for(live, cfg, run_prs.get(key) or {}, entry0)
-        if category in cfg["issue_check"]["categories"]:
+        if policy.needs_issue(category, cfg):
             v = issue_verdict(live, cfg, entry0)
             if v["verdict"] != "ok":
-                blockers.append(f"big PR without a core-approved issue ({v['why']}): the user decides")
+                blockers.append(f"no valid issue ({v['why']}): the user approves it")
         if blockers:
             skipped.append((key, blockers))
             print(f"{number} SKIP {'; '.join(blockers)}", flush=True)
@@ -1538,7 +1540,7 @@ def cmd_issue_check(args, cfg, st):
         entry = ledger["prs"].get(key) or {}
         category, _, _ = category_for(pr, cfg, rec, entry)
         if (rec.get("bucket") in ("A", "E") or pr["isDraft"] or policy.exclusion_reason(pr["author"], cfg)
-                or category not in ic["categories"]):
+                or not policy.needs_issue(category, cfg)):
             rec.pop("issue_check", None)
             continue
         v = rec["issue_check"] = issue_verdict(pr, cfg, entry)
@@ -1585,7 +1587,7 @@ def cmd_report(args, cfg, st):
         "A": lambda k, p, r, e: item(k, p, r, e, [
             r.get("summary"), f"why it qualified: {r.get('why')}",
             f"merge: {r.get('merge_kind')}, {(r.get('merge_sha') or '')[:9]}" if r.get("merge_kind") in ("merged outside prs.py", "user-directed") else
-            f"merge: {r.get('merge_kind')} ({ {'low-risk': 'low-risk maintenance', 'major': 'previously approved big PR on a core-approved issue'}.get(r.get('category'), 'previously approved regular PR') }), {(r.get('merge_sha') or '')[:9]}",
+            f"merge: {r.get('merge_kind')} ({ {'low-risk': 'low-risk maintenance', 'major': 'approved big PR on a valid issue'}.get(r.get('category'), 'approved regular PR on a valid issue') }), {(r.get('merge_sha') or '')[:9]}",
             "bypassed branch protection: " + "; ".join(r["bypassed"]) if r.get("bypassed") else None,
             "fixes: " + "; ".join(f["summary"] for f in e.get("fixes", [])) if e.get("fixes") else None,
             f"tests: {r.get('tests')}" if r.get("tests") else None, f"CI: {r.get('ci')}",
@@ -1621,9 +1623,9 @@ def cmd_report(args, cfg, st):
     flagged = sorted((k, inv["prs"][k], r) for k, r in run["prs"].items()
                      if (r.get("issue_check") or {}).get("verdict") == "flag" and k in inv["prs"]
                      and r.get("bucket") not in ("A", "E"))
-    lines += [f"## I. Big PRs for you to validate: issue link ({len(flagged)})", "",
-              "Reviewed as usual; listed because they have no linked issue, or the GitHub issue was not opened"
-              " by the core team or assigned to the PR author by the core team (`prs.py issue-check`).", ""]
+    lines += [f"## I. PRs for you to validate: issue link ({len(flagged)})", "",
+              "Reviewed as usual and never approved or merged; listed because they have no Jira key and no linked"
+              " GitHub issue the core team opened or assigned to the PR author (`prs.py issue-check`).", ""]
     for k, p, r in flagged:
         lines += item(k, p, r, {}, [r["issue_check"]["why"], f"review state: {r.get('bucket') or 'N'}"])
     if not flagged:
@@ -1637,12 +1639,12 @@ def cmd_report(args, cfg, st):
         f"- approvals posted: {approved}",
         f"- merged: {len(buckets['A'])}",
         f"- fixed and waiting for CI: {len(buckets['D'])}",
-        f"- big PRs awaiting your decision (no core-approved issue): {len(buckets['B'])}",
+        f"- PRs awaiting your approval (no valid issue): {len(buckets['B'])}",
         f"- requiring further changes: {len(buckets['C'])}",
         f"- closed: {len(buckets['E'])}",
         f"- blocked: {len(buckets['G'])}",
         f"- not processed in this run: {len(buckets['N'])}",
-        f"- big PRs flagged for issue validation (I): {len(flagged)}",
+        f"- PRs flagged for issue validation (I): {len(flagged)}",
         f"- check: A+B+C+D+E+F+G+N = {total} {'=' if total == inspected else '!='} inspected {inspected}",
     ]
     text = "\n".join(lines) + "\n"
