@@ -32,13 +32,15 @@ NO_VALID_ISSUE = ("no valid issue (a Jira key, or a GitHub issue the core team o
                   "reviewed and nits fixed, never approved or merged; left for your approval")
 
 
-def needs_issue(category: str | None, cfg: dict) -> bool:
+def needs_issue(category: str | None, cfg: dict, author: dict | None = None) -> bool:
     """Regular and major PRs are approved and merged only on a valid issue
-    (config issue_check.categories); low-risk maintenance is exempt (user,
-    2026-12-02 for big PRs, widened to every PR on 2026-12-16: "the only PRs
-    you didn't merge are the ones which don't have a valid issue either jira
-    or github, those need my approval")."""
-    return category in cfg["issue_check"]["categories"]
+    (config issue_check.categories); low-risk maintenance and every bot PR
+    are exempt (user, 2026-12-02 for big PRs, widened to every PR on
+    2026-12-16: "the only PRs you didn't merge are the ones which don't have
+    a valid issue either jira or github, those need my approval"; same day:
+    "we exclude bot updates from the issue requirement, the only condition
+    for bot updates is the PR passes all validation checks ie ci")."""
+    return category in cfg["issue_check"]["categories"] and not is_bot(author, cfg)
 
 
 # ---------------------------------------------------------------- basics
@@ -645,7 +647,7 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
         add("admin", f"{threads} unresolved review thread(s)")
 
     category = ctx.get("category")
-    if needs_issue(category, cfg) and not ctx.get("issue_ok"):
+    if needs_issue(category, cfg, live.get("author")) and not ctx.get("issue_ok"):
         add("policy", NO_VALID_ISSUE)
     elif category in ("regular", "major") and not (approval.get("counts") or ctx.get("self_approved_head")):
         add("policy", "no approval of the current head")

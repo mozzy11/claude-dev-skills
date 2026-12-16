@@ -570,7 +570,7 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
     open_issues = sum(1 for i in entry.get("issues") or [] if i.get("status") == "open")
     self_approved = policy.self_approved_head(live, cfg)
     gate_live = dict(live, ci=ci)
-    issue = issue_verdict(live, cfg, entry) if policy.needs_issue(category, cfg) and not excluded else None
+    issue = issue_verdict(live, cfg, entry) if policy.needs_issue(category, cfg, live["author"]) and not excluded else None
     if issue:
         run["prs"].setdefault(key, {})["issue_check"] = issue
     issue_ok = bool(issue and issue["verdict"] == "ok")
@@ -609,7 +609,7 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
         "self_approved_head": self_approved,
         "admin_blockers": admin,
         "bypass": [g["text"] for g in bypassed],
-        "issue_needed": policy.needs_issue(category, cfg),
+        "issue_needed": policy.needs_issue(category, cfg, live["author"]),
         "issue_ok": issue_ok,
     })
     return {
@@ -979,7 +979,7 @@ def cmd_review(args, cfg, st):
     if args.event == "approve":
         entry0 = ledger["prs"].get(key) or {}
         category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
-        if policy.needs_issue(category, cfg):
+        if policy.needs_issue(category, cfg, live["author"]):
             v = issue_verdict(live, cfg, entry0)
             if v["verdict"] != "ok":
                 die(f"refused: a PR without a valid issue is never approved ({v['why']}); "
@@ -1371,7 +1371,7 @@ def cmd_merge_approved(args, cfg, st):
         blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green" else None)
         entry0 = ledger_now.get(key) or {}
         category, _, _ = category_for(live, cfg, run_prs.get(key) or {}, entry0)
-        if policy.needs_issue(category, cfg):
+        if policy.needs_issue(category, cfg, live["author"]):
             v = issue_verdict(live, cfg, entry0)
             if v["verdict"] != "ok":
                 blockers.append(f"no valid issue ({v['why']}): the user approves it")
@@ -1540,7 +1540,7 @@ def cmd_issue_check(args, cfg, st):
         entry = ledger["prs"].get(key) or {}
         category, _, _ = category_for(pr, cfg, rec, entry)
         if (rec.get("bucket") in ("A", "E") or pr["isDraft"] or policy.exclusion_reason(pr["author"], cfg)
-                or not policy.needs_issue(category, cfg)):
+                or not policy.needs_issue(category, cfg, pr["author"])):
             rec.pop("issue_check", None)
             continue
         v = rec["issue_check"] = issue_verdict(pr, cfg, entry)

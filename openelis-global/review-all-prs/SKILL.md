@@ -130,7 +130,8 @@ the report for the user.
      PRs". It merges every open PR whose own latest decisive review (thread
      replies are COMMENTED and do not count) approves the current head,
      approvals posted in this run included, with a valid issue (low-risk
-     maintenance is exempt), every check green and fresh, no change
+     maintenance and every bot PR are exempt: a bot update needs only
+     every validation check green, user 2026-12-16), every check green and fresh, no change
      request, no open thread and GitHub CLEAN; no update-branch and no
      `--admin` between merges. A PR without a valid issue is skipped even
      when it carries an approval (#5231, and the small PRs approved before
@@ -470,7 +471,12 @@ strings (memory `project_transifex_plural_shape`) goes to the report, not
 onto the bot's PR.
 
 In plain terms (user, 2026-11-23):
-- **Low-risk maintenance needs no issue.** A regular or big PR merges on
+- **Low-risk maintenance and bot PRs need no issue** (user, 2026-12-16:
+  "we exclude bot updates from the issue requirement, the only condition
+  for bot updates is the PR passes all validation checks"). A bot bump
+  above the low-risk limits (a major version, more than 10 updates) is
+  reviewed the same way and merges on a clean review and green checks;
+  one that breaks the build is still closed, never fixed. A human's regular or big PR merges on
   a valid issue, a clean review, your approval and green checks, in the
   same run (§0 rule 4); one without a valid issue is never approved or
   merged by this skill (B, the user approves it).
@@ -742,15 +748,15 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
   Backend, Frontend and E2E runs in action_required until a maintainer
   approves them; #5505 waited five hours and #5491 three on 2026-12-14.
 - When the CI queue cannot clear in the session, end the run as soon as
-  every PR is reviewed and kicked: approvals posted in this run count for a
-  merge only in the next run, so holding the run open merges nothing
-  (2026-12-07: 397 to 451 runs queued, 3 to 5 running).
+  every PR is reviewed and kicked: the next run's `merge-approved` merges
+  each approved PR whose checks turned green meanwhile (2026-12-07: 397 to
+  451 runs queued, 3 to 5 running).
 - **Issue link check** (user, 2026-12-02: "every other PR must have a link
   to the issue being worked on ... created or at least approved by a core
   team member ... review the PR as usual and let me know so that I
   validate"; widened from big PRs to every regular and big PR on
-  2026-12-16). Only low-risk maintenance (dependency bots within the
-  low-risk limits, Transifex, small docs or config) is exempt. The verdict
+  2026-12-16). Only bot PRs (Dependabot, Renovate, Transifex, any size) and low-risk maintenance (dependency bots within the
+  low-risk limits, Transifex, small docs or config) are exempt. The verdict
   decides whether a PR may be approved and merged (§2a step 4): with a
   valid issue it is; without one its nits are fixed but it is never
   approved or merged, and the user is told. Nothing about the
@@ -801,7 +807,7 @@ right column names the test that pins each row of the user's scenarios.
 |---|---|---|
 | Regular on a valid issue, approved before the run, requested changes addressed, review clean, every check green, mergeable | Approve if not yet on this head, then merge (A, approved-regular) | `test_01` |
 | Regular on a valid issue, minor issues you fixed this run | wait-ci; green → re-check your commits → approve → merge (A) | `test_02` |
-| Regular or big PR without a valid issue (no Jira key, no GitHub issue the core team opened or assigned; bot bumps above low-risk included) | Reviewed and nits fixed; never approved or merged (B), listed for the user's approval; nothing about the issue is posted on the PR | `test_03`, `test_03a`, `test_04a`, `test_11` |
+| A human's regular or big PR without a valid issue (no Jira key, no GitHub issue the core team opened or assigned) | Reviewed and nits fixed; never approved or merged (B), listed for the user's approval; nothing about the issue is posted on the PR | `test_03`, `test_03a`, `test_04a`, `test_11` |
 | Author inactive more than 90 days and the PR has merge conflicts (not core team, not a bot) | `prs.py close-stale` with its standard comment (E) | user, 2026-12-02 |
 | Big PR on a valid issue, review clean (nits fixed by you), checks green | Approve, then merge (A, approved-major), never past protection | `test_03b`, `test_03c`, `test_03d` |
 | Regular, or big, on a valid issue, never reviewed, review clean, checks green | Approve and merge in the same run (A); checks running → approve, wait-ci | `test_04` |
@@ -814,7 +820,7 @@ right column names the test that pins each row of the user's scenarios.
 | Any PR with a required check green but another check red or running (an optional shard, a cancelled job, a fork run awaiting approval) | Not merged | `test_08b` |
 | Verified obsolete or superseded | Close with an explanation (E) | `test_09`, `test_09b` |
 | Core team or your own PR | F; no action | `test_10` |
-| Major dependency upgrade | Never low-risk: regular (needs a prior approval) or major (core framework or runtime, 30+ updates) | `test_11` |
+| Major dependency upgrade (a bot PR) | Never low-risk (regular, or major for a core framework or runtime, 30+ updates), but no issue needed: approve and merge on a clean review and green checks; red because of the bump → close | `test_11`, user 2026-12-16 |
 | Low-risk, clean, checks green, only branch-protection rules unmet (code owners, review decision, BLOCKED/BEHIND) | Merge with `--admin`, bypass named in the report (A) | `test_12` |
 | Low-risk with red CI, conflicts, a change request, open threads or a draft | Never bypassed: G or C | `test_12b` |
 | Regular or major with branch-protection rules unmet | G with the unmet rule; never bypassed | `test_12c` |

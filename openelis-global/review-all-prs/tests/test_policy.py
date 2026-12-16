@@ -109,7 +109,7 @@ def evaluate(pr, *, review_result="clean", reviewed_sha=None, fixes=(), run_id="
         "category": category, "review": review_result, "ci": ci["state"], "approval_counts": approval["counts"],
         "fixed_this_run": fixed_this_run, "prior_fixes": prior, "open_issues": open_issues,
         "self_approved_head": self_ok, "admin_blockers": admin, "bypass": [g["text"] for g in bypassed],
-        "issue_needed": policy.needs_issue(category, cfg), "issue_ok": issue_ok,
+        "issue_needed": policy.needs_issue(category, cfg, pr["author"]), "issue_ok": issue_ok,
     })
     return d, [g["text"] for g in hard], category
 
@@ -405,7 +405,11 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(cls["category"], "major")
         self.assertTrue(any("spring-webmvc" in b for b in cls["low_risk_blockers"]))
         d, gate, _ = evaluate(spring, issue_ok=False)
-        self.assertEqual(d["bucket"], "B")
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]),
+                         "a bot PR needs no issue: green checks and a clean review merge it (user, 2026-12-16)")
+        red = copy.deepcopy(GREEN)
+        red[0]["conclusion"] = "FAILURE"
+        d, gate, _ = evaluate(dict(spring, contexts=red), issue_ok=False)
         self.assertNotIn("merge", d["actions"])
         actions = dependabot_pr("build(deps): bump the github-actions group across 1 directory with 6 updates",
                                 PR4902_BODY, [f".github/workflows/w{i}.yml" for i in range(6)])
@@ -414,7 +418,9 @@ class Scenarios(unittest.TestCase):
                         reviewDecision="APPROVED")
         for pr in (actions, approved):
             d, gate, _ = evaluate(pr, issue_ok=False)
-            self.assertEqual((d["bucket"], d["actions"]), ("B", []), "a bot bump that is not low-risk has no issue: the user approves it")
+            self.assertIn("merge", d["actions"])
+            self.assertFalse(policy.needs_issue("regular", CFG, pr["author"]))
+        self.assertTrue(policy.needs_issue("regular", CFG, {"__typename": "User", "login": "contributor1"}))
 
     def test_12_low_risk_merges_past_branch_protection(self):
         """User decision 2026-11-23: low-risk maintenance may bypass admin rules."""
