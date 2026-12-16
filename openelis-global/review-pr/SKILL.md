@@ -126,7 +126,11 @@ typed `docker exec ... psql` 147 times and hit 38 column errors such as
   Since 2026-12-04 a PreToolUse hook enforces it
   (`claude-work/hooks/one-browser-call.py`, after five more slips on
   #5405): a second browser call in a block is denied; take a fresh
-  snapshot in a new block and send the call alone.
+  snapshot in a new block and send the call alone. A known sequence of
+  keys or clicks goes in one `browser_run_code_unsafe` call that logs the
+  state after each step (2026-12-16: #5542's 12-step keyboard walk in one
+  call; the hook denied 12 split calls across five reviewer sessions on
+  2026-12-15 and 16).
 - **A person wrote this code, and you are reviewing it, not grading it**
   (user instruction, 2026-09-21). The author is a colleague who has already
   thought about most of what you are about to notice — often a community

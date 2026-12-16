@@ -723,6 +723,7 @@ notice ends the wait. Then for each key:
 ## 7. Report and close the run
 
 ```
+waiting_runs.py     # NEW: PRs opened after the inventory (review them now); WAITING: heads with runs awaiting approval
 prs.py reconcile    # records PRs you merged outside prs.py (merge loops, by hand) as A in the run and ledger
 prs.py issue-check  # flags regular and big PRs without a valid issue (section I)
 standing_crs.py     # again: a request answered during the run is cleared now, not next run
@@ -750,10 +751,16 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
     comment"; #5426 pushed its fixes an hour after the change request).
   - Author commits after your approval: review the delta and record
     `--delta minor` or `substantial`.
-  Then run `prs.py approve-runs` on every reviewed PR whose current head
-  has runs waiting for approval. An author push from a fork leaves its
+  Then act on `waiting_runs.py`: each NEW PR gets its review in this run
+  (#5540 and #5542 were opened mid-run on 2026-12-16), and each WAITING
+  head gets the step the line names, `prs.py approve-runs` under a day
+  old, `kick_ci.py` past that. An author push from a fork leaves its
   Backend, Frontend and E2E runs in action_required until a maintainer
   approves them; #5505 waited five hours and #5491 three on 2026-12-14.
+- Over about 150 open PRs, `merge-approved --dry-run` takes more than the
+  10-minute foreground limit (2026-12-16: 95 PRs read, moved to the
+  background mid-call): start it with `run_in_background` and act on its
+  completion notice.
 - When the CI queue cannot clear in the session, end the run as soon as
   every PR is reviewed and kicked: the next run's `merge-approved` merges
   each approved PR whose checks turned green meanwhile (2026-12-07: 397 to
