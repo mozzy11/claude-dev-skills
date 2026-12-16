@@ -1565,10 +1565,12 @@ def cmd_report(args, cfg, st):
             bucket = "F" if plan.get("excluded") else "N"
         buckets[bucket].append((key, pr, rec, ledger["prs"].get(key) or {}))
     # A mid-run `inventory` lists open PRs only; the ones merged or closed earlier in the run
-    # still belong in A and E (2026-12-08: the report showed 1 merge where the run made 3).
+    # still belong in A and E (2026-12-08: the report showed 1 merge where the run made 3),
+    # and PRs opened after the inventory and decided in the run belong in their bucket
+    # (2026-12-16: #5540, #5541 and #5542 were missing from every section).
     gone = 0
     for key, rec in run["prs"].items():
-        if key not in inv["prs"] and rec.get("bucket") in ("A", "E") and rec.get("url"):
+        if key not in inv["prs"] and rec.get("bucket") and rec.get("url"):
             pr = {"url": rec["url"], "title": rec.get("title", ""), "author": {"login": rec.get("author")}}
             buckets[rec["bucket"]].append((key, pr, rec, ledger["prs"].get(key) or {}))
             gone += 1
