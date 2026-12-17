@@ -1,6 +1,7 @@
 {
   "repo": "DIGI-UW/OpenELIS-Global-2",
   "project": {"owner": "DIGI-UW", "number": 6, "title": "OpenELIS issues", "status_field": "Status", "status": "To Do"},
+  "assignment": {"statuses": ["Todo", "In Progress"], "stale_days": 90},
   "simple_label": "good first issue",
   "core_team": ["mozzy11", "pmanko", "samuelmale", "mherman22", "reagan-meant", "ibacher", "Agaba-derrick"],
   "core_associations": ["OWNER", "MEMBER"],

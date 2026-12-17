@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-12-17 validate-issues: assignment upkeep on Todo and In Progress (session 71266524, user request)
+- New §4b and scripts/assignments.py: every run unassigns anyone with no activity on a Todo or In Progress issue for 90 days (activity: assignment, comments, events, their PRs or commits on the issue), comments inviting others, moves In Progress back to Todo, and assigns whoever asked in the body or a comment within 90 days. Each proposed assignment is reviewed against the replies that follow it. Evidence: user, "if theres no activity for three months un assign and move it to TO DO ... if some one request on the issue to be assigned the issue, assign it to him or her".
+- Review rules from the first run: a scope question is not a request (#3602); a requester who closed their own PRs has withdrawn (manthansharma6767, #5011/#5056/#5065); the issue author who claimed it keeps it (#5500); an open PR by someone else gets its author the issue (#3408, #5419). GitHub refuses assignees who never commented (#5056, #5523): leave those for the PR.
+- Run 20261217-assignments: 125 Todo issues checked (none In Progress), 14 issues unassigned (10 people), 22 assigned on request, 2 refused, 14 issues whose only requests are older than 90 days left alone.
+
 ## 2026-12-17 validate-issues: first run done, three fixes (session 71266524)
 - §0: the skill refreshes the gh project scope itself (background `gh auth refresh`, opens the device page, hands the user only the code). Evidence: user, "please why dont you run the commands yourself", after being asked to run it; memory feedback_run_auth_commands_myself.
 - scripts/todo_audit.py, run before the report: lists every Todo item with its ledger verdict and kind and flags any that is not an open, validated bug or improvement. Evidence: the first audit found #3328 (a feature) and three migration epics with stale kinds on Todo.

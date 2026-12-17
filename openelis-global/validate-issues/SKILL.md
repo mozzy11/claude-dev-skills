@@ -1,6 +1,6 @@
 ---
 name: validate-issues
-description: Triage the open GitHub issues of DIGI-UW/OpenELIS-Global-2 that are on no project yet, core team issues first. Checks each against upstream/develop (a bug must still be there, an improvement must still be needed), closes the fixed, obsolete, duplicate and invalid ones with an evidence comment, adds every validated bug or improvement (tests, CI and docs included) to the OpenELIS issues project (DIGI-UW org project 6) with status Todo, labels the simple ones "good first issue", comments on a valid issue only when needed, and leaves every new-feature issue, whoever opened it, open but off the project. Resumable through a ledger. Trigger: "validate issues", "triage issues", "validate the new issues".
+description: Triage the open GitHub issues of DIGI-UW/OpenELIS-Global-2 that are on no project yet, core team issues first. Checks each against upstream/develop (a bug must still be there, an improvement must still be needed), closes the fixed, obsolete, duplicate and invalid ones with an evidence comment, adds every validated bug or improvement (tests, CI and docs included) to the OpenELIS issues project (DIGI-UW org project 6) with status Todo, labels the simple ones "good first issue", comments on a valid issue only when needed, and leaves every new-feature issue, whoever opened it, open but off the project. Then keeps assignments honest on the project's Todo and In Progress issues: unassigns anyone with no activity on the issue for three months (with a comment inviting others, In Progress moved back to Todo) and assigns whoever asked in a comment to work on an issue. Resumable through a ledger. Trigger: "validate issues", "triage issues", "validate the new issues".
 ---
 
 # Validate issues
@@ -22,6 +22,10 @@ The user's rules (2026-12-17):
   improvements, no new feature": a feature never goes on the project, a core
   team member's included; tests, CI chores and docs count as improvements.
 - "prioritize those from core team members."
+- "this works for both TO DO and IN PROGRESS. if theres no activity for three
+  months un assign and move it to TO DO [with] a comment please feel free to
+  assign this to yourself. if someone requests on the issue to be assigned
+  the issue, assign it to him or her." Every run does both (step 4b).
 
 ## 0. Setup
 
@@ -101,6 +105,44 @@ then the same without `--dry-run`. Per issue:
   (an issue someone else put there is never touched).
 Apply a batch as soon as it is reviewed; do not wait for the whole run.
 
+## 4b. Assignments on Todo and In Progress
+
+After the triage (or alone, when no issue is new), on every open issue of the
+repository on the project with status Todo or In Progress:
+
+`python3 scripts/assignments.py scan <run-dir>` writes `assignments.json` and
+prints each issue with its stale and active assignees, open PRs, and requests
+with the replies that followed them.
+- Stale: an assignee with no activity on the issue for `assignment.stale_days`
+  (90). Activity is being assigned, their comments and events, and their PRs
+  or commits that reference the issue (opened, last commit, merged). It
+  applies to everyone, core team included. An assignee whose assignment event
+  is missing is UNKNOWN and is never unassigned.
+- Request: the issue body or a comment asking to take the issue. It is
+  eligible when it is younger than 90 days (an older one is as stale as an
+  assignment) and its author was not unassigned since. The earliest eligible
+  requester is proposed when no active assignee stays.
+
+Review every proposed assignment against its text and the replies (2026-12-17
+run):
+- A question about scope, or interest on a condition, is not a request yet.
+- A requester who closed their own PR for the issue has withdrawn.
+- The issue author, or a requester who already agreed, keeps it when they
+  claimed it in the thread.
+- An open PR for the issue by someone else (the scan prints CHECK) gets its
+  author the issue, because the work is already under review. GitHub only
+  assigns commenters and collaborators: when it refuses the PR author, leave
+  the issue unassigned and let the PR close it.
+Set `"assign"` (a login or null) and `"keep": true` in `assignments.json`,
+then run `scripts/assignments.py apply <run-dir> --dry-run` and the same
+without `--dry-run`. apply re-reads the assignees and skips an issue that
+changed since the scan. When it unassigns someone, it posts one comment that
+names the new assignee, or invites anyone to take the issue ("please feel
+free to assign it to yourself, or comment here and we will assign it to
+you"). It moves an In Progress issue left with no active assignee to Todo. A
+plain assignment gets no comment. Every action goes in
+`claude-work/validate-issues/assignments-log.jsonl`.
+
 ## 5. Report
 
 First run `scripts/todo_audit.py`: every Todo item must be an open, validated
@@ -109,5 +151,8 @@ bug or improvement; it must print 0 flagged before you report.
 Lead with any blocked step. Then, in a few lines: issues checked (core,
 contributor), closed by reason with numbers, added to the project, labelled
 good first issue, features left off the project (numbers), held ones, UNSURE
-left open with the live check that would settle each. Then run the
+left open with the live check that would settle each. Then the assignments:
+unassigned (numbers and who), assigned on request (numbers and who),
+refused assignments, and requests left alone with the reason (too old, a
+question, withdrawn). Then run the
 `session-retro` skill.
