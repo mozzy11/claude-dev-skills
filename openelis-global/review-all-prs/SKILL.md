@@ -664,6 +664,11 @@ line if any, and invite them to reopen if it still adds something.
   title): close an older one only after checking that the newest PR contains
   its changes. If each run's PR changes different entries, they are not
   superseded.
+- **Two open PRs fix the same issue**: approve one, the issue author's or
+  else the first opened, and leave the other unapproved with `record
+  --remaining "second fix for #<issue>, after #<pr>"` (`decide` still
+  says approve; it does not see the pair). Once one merges, close the
+  other with `prs.py close` (2026-12-17: #5465 and #5468 for #5464).
 - **Uncertain** → leave it open, `record <key> --remaining "possibly
   superseded by <link>: <why unsure>"`, and `decide`. It ends in the
   report for the user.
@@ -777,12 +782,14 @@ notice ends the wait. Then for each key:
   with `red_checks.py rerun-when-done --minutes 120 <run id>...` in the
   background (GitHub refuses `--failed` while a run is going). A CODE? job
   gets its log read before anything is said about it.
-- One wait is enough when the queue is the blocker: before a second
-  `wait-ci`, read `gh api "repos/<repo>/actions/runs?status=queued&per_page=1" --jq .total_count`.
-  If it is over about 100 and no key turned green in the first wait, go to
-  §7. The prior-approved PRs keep their approval and merge next run
-  (2026-12-14: two 2-hour waits, 173 queued and 11 running, none of the 56
-  turned green).
+- Read the queue before every `wait-ci`, the first included:
+  `gh api "repos/<repo>/actions/runs?status=queued&per_page=1" --jq .total_count`.
+  Over about 150 queued, skip the wait and go to §7 once every key is
+  kicked; over about 100 after a first wait in which no key turned green,
+  go to §7 too. The approved PRs keep their approval and merge next run
+  (2026-12-14: two 2-hour waits, 173 queued, none of 56 green;
+  2026-12-17: one 2-hour wait from 171 queued, none of 92 green, the queue
+  grew to 320).
 
 ## 7. Report and close the run
 

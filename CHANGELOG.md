@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-17 review-all-prs, review-pr: run 20261217-074413 lessons (session a5df55f1)
+- review-all-prs §6: read the CI queue before the first wait too; over about 150 queued, skip the wait and close the run once every key is kicked. Evidence: one 2-hour wait from 171 queued, none of 92 approved PRs turned green, the queue grew to 320.
+- review-all-prs §4: two open PRs fixing the same issue get one approval (the issue author's, else the first), the other a `--remaining` note; `decide` cannot see the pair. Evidence: #5468 came up as "approve" while #5465 (same files, issue #5464) was already approved.
+- review-pr §2: CI's `Validation / Submodule pins` passes a rewound gitlink; check every gitlink a PR touches, formatting commits included. Evidence: #5474's "Apply spotless formatting" moved the analyzer bridge 15 commits behind develop with the check green.
+- Memory (fixtures): a test insert at MAX(id)+1 behind the sequence breaks once a loader pins the sequence; #5551's shard 4 replay (311 tests) went from 5 errors to 0 with a nextval insert.
+
 ## 2026-12-17 validate-issues: assignment upkeep on Todo and In Progress (session 71266524, user request)
 - New §4b and scripts/assignments.py: every run unassigns anyone with no activity on a Todo or In Progress issue for 90 days (activity: assignment, comments, events, their PRs or commits on the issue), comments inviting others, moves In Progress back to Todo, and assigns whoever asked in the body or a comment within 90 days. Each proposed assignment is reviewed against the replies that follow it. Evidence: user, "if theres no activity for three months un assign and move it to TO DO ... if some one request on the issue to be assigned the issue, assign it to him or her".
 - Review rules from the first run: a scope question is not a request (#3602); a requester who closed their own PRs has withdrawn (manthansharma6767, #5011/#5056/#5065); the issue author who claimed it keeps it (#5500); an open PR by someone else gets its author the issue (#3408, #5419). GitHub refuses assignees who never commented (#5056, #5523): leave those for the PR.

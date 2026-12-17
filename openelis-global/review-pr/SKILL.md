@@ -288,6 +288,10 @@ Run these before reading logic:
 - **Submodule pointers**: for each changed gitlink, check ancestry both ways
   (`git merge-base --is-ancestor`). A pointer that is an *ancestor* of the
   base branch's is a **rewind** — it silently reverts other people's work.
+  CI's `Validation / Submodule pins` passes a rewind (it only checks that
+  the commit is merged upstream), so check every gitlink the PR touches,
+  formatting commits included (2026-12-17, #5474: "Apply spotless
+  formatting" moved the analyzer bridge 15 commits behind develop).
 - **Liquibase**: changeset filename/number collisions against the base branch
   and against every other open PR that adds a file to the same folder
   (2026-11-28: #5202 and #5203 both added 3.6.x.x `051`; a contributor
