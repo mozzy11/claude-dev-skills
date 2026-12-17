@@ -17,7 +17,7 @@ from datetime import datetime
 
 BUCKETS = {
     "A": "Successfully merged",
-    "B": "PRs awaiting your approval (no valid Jira or core-approved GitHub issue; reviewed and nits fixed, not approved)",
+    "B": "Big PRs awaiting your approval (no valid issue: none the core team created or approved, none you validated; reviewed and nits fixed, not approved)",
     "C": "Awaiting further changes",
     "D": "Fixed and waiting for CI (re-evaluated on the next run)",
     "E": "Closed as outdated or superseded",
@@ -28,19 +28,74 @@ BUCKETS = {
 
 CATEGORY_RANK = {"low-risk": 0, "regular": 1, "major": 2}
 OK_CONCLUSIONS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
-NO_VALID_ISSUE = ("no valid issue (a Jira key, or a GitHub issue the core team opened or assigned to the author): "
-                  "reviewed and nits fixed, never approved or merged; left for your approval")
+NO_VALID_ISSUE = ("no valid issue (a Jira key, a GitHub issue the core team opened or approved, or a contributor's "
+                  "issue you validated): reviewed and nits fixed, never approved or merged; left for your approval")
+VALIDATABLE_KINDS = ("bug", "improvement")
 
 
 def needs_issue(category: str | None, cfg: dict, author: dict | None = None) -> bool:
-    """Regular and major PRs are approved and merged only on a valid issue
-    (config issue_check.categories); low-risk maintenance and every bot PR
-    are exempt (user, 2026-12-02 for big PRs, widened to every PR on
-    2026-12-16: "the only PRs you didn't merge are the ones which don't have
-    a valid issue either jira or github, those need my approval"; same day:
-    "we exclude bot updates from the issue requirement, the only condition
-    for bot updates is the PR passes all validation checks ie ci")."""
+    """Big (major) PRs are approved and merged only on a valid issue (config
+    issue_check.categories); small PRs, low-risk maintenance and every bot
+    PR are exempt (user, 2026-12-02 for big PRs; 2026-12-16: "we exclude bot
+    updates from the issue requirement, the only condition for bot updates
+    is the PR passes all validation checks ie ci"; 2026-12-17: "remember
+    small PRs can be merged even without a valid issue")."""
     return category in cfg["issue_check"]["categories"] and not is_bot(author, cfg)
+
+
+def issue_validation_refusal(issue: dict | None, kind: str, ledger_issue: dict | None = None) -> str | None:
+    """Why you may not mark a contributor's GitHub issue valid yourself, or None.
+
+    User, 2026-12-17: "A valid issue is one created or approved by a core
+    team member." A contributor's issue you validate yourself when it reports
+    a bug you reproduce on develop, or asks for a needed improvement (an API
+    improvement, styling, layout); never when it asks for a new feature, in
+    the UI above all. kind is bug, improvement or feature. issue is
+    prs.github_issue_status output: ok, why, state, state_reason.
+    """
+    if not issue:
+        return "not an issue of this repository (a pull request, or not found)"
+    if (ledger_issue or {}).get("verdict") == "invalid":
+        return f"you closed it as not reproducible on {(ledger_issue.get('at') or '')[:10]}"
+    if issue.get("ok"):
+        return f"already valid: {issue.get('why')}"
+    if issue.get("state") != "open":
+        return (f"the issue is closed ({issue.get('state_reason') or 'no reason given'}): "
+                "check whether the PR is superseded (SKILL.md §4)")
+    if kind == "feature":
+        return "a new feature needs a core team member's approval: leave the PR for the user (B)"
+    if kind not in VALIDATABLE_KINDS:
+        return f"unknown kind {kind!r}: bug, improvement or feature"
+    return None
+
+
+def invalid_close_refusal(pr: dict, verdict: dict, issue: dict | None, ledger_issue: dict | None,
+                          cfg: dict) -> str | None:
+    """Why a PR and its contributor issue may not be closed as not reproducible, or None.
+
+    User, 2026-12-17: "if you find an invalid issue ie one not created by
+    core team and issue not reproducible, close both the PR and issue with a
+    comment". verdict is the PR's issue verdict (a Jira key or any valid
+    linked issue refuses); issue is the target issue's status. An issue an
+    earlier close-invalid closed may close another PR that names it.
+    """
+    if pr.get("state") != "OPEN":
+        return f"PR is {str(pr.get('state')).lower()}"
+    excluded = exclusion_reason(pr.get("author") or {}, cfg)
+    if excluded:
+        return f"excluded: {excluded}"
+    if is_bot(pr.get("author"), cfg):
+        return "bot PR: the dependency bot rules apply"
+    if verdict.get("verdict") == "ok":
+        return f"the PR has a valid issue: {verdict.get('why')}"
+    if not issue:
+        return "not an issue of this repository (a pull request, or not found)"
+    if issue.get("ok"):
+        return f"the issue is valid: {issue.get('why')}"
+    if issue.get("state") != "open" and (ledger_issue or {}).get("verdict") != "invalid":
+        return (f"the issue is already closed ({issue.get('state_reason') or 'no reason given'}) and not by "
+                "close-invalid: check whether the PR is superseded (SKILL.md §4)")
+    return None
 
 
 # ---------------------------------------------------------------- basics
@@ -577,8 +632,8 @@ def merge_gate(live: dict, ctx: dict, cfg: dict) -> list[dict]:
     ctx:  excluded, ledger_merged, category, review, reviewed_sha, approval
           (approval_analysis), self_approved_head, fixed_this_run, open_issues,
           rules {required_approvals, thread_resolution}, threads_nonblocking,
-          issue_ok (a regular or major PR merges only on a valid issue)
-    A regular or major PR merges on a valid issue and your own approval of
+          issue_ok (a big PR merges only on a valid issue, needs_issue)
+    A regular PR, or a big PR on a valid issue, merges on your own approval of
     the current head, from this run or earlier; someone else's approval
     never stands in for it (user, 2026-12-16: "for PRs where no change
     request, nitpicks worked on, please merge if they have valid issues";
@@ -732,13 +787,13 @@ def decide(f: dict) -> dict:
        changes | waiting-on-author | not-reviewed), ci (green | pending |
        failing | none), approval_counts, fixed_this_run, prior_fixes,
        open_issues, self_approved_head, admin_blockers [text], issue_needed
-       (needs_issue), issue_ok (it links a Jira key or a GitHub issue the core
-       team opened or assigned)
+       (needs_issue), issue_ok (it links a Jira key, a GitHub issue the core
+       team opened or approved, or a contributor's issue you validated)
     actions: approve, request-changes, merge, wait-ci (in order)
-    A regular or big PR without a valid issue is reviewed and its nits fixed,
-    but never approved or merged: it goes to B and the user approves it (user,
-    2026-12-02 for big PRs, every PR since 2026-12-16). Nothing is ever posted
-    on the PR about its issue. With a valid issue, a clean review and green
+    A big PR without a valid issue is reviewed and its nits fixed, but never
+    approved or merged: it goes to B and the user approves it (user,
+    2026-12-02). Nothing is ever posted on the PR about its issue. A small
+    PR needs no issue (user, 2026-12-17). With a clean review and green
     checks it is approved and merged in the same run.
     """
 

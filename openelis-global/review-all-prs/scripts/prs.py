@@ -16,6 +16,8 @@
     python3 -I prs.py close-stale <key> [--days 90]
     python3 -I prs.py close-broken-bot <key> --why TEXT --failed-job URL [--failed-job URL] --comment-file F
     python3 -I prs.py issue-check [<key> ...]
+    python3 -I prs.py validate-issue <key> --issue N (--kind bug|improvement --evidence TEXT --develop-sha SHA --comment-file F | --core-approval URL)
+    python3 -I prs.py close-invalid <key> --issue N --why TEXT --tried TEXT --develop-sha SHA --pr-comment-file F [--issue-comment-file F]
     python3 -I prs.py update-branch <key>
     python3 -I prs.py approve-runs <key>
     python3 -I prs.py wait-ci <key> [<key> ...] [--minutes N]
@@ -570,7 +572,8 @@ def facts_for(key: str, cfg: dict, run: dict, ledger: dict, live: dict, rules: d
     open_issues = sum(1 for i in entry.get("issues") or [] if i.get("status") == "open")
     self_approved = policy.self_approved_head(live, cfg)
     gate_live = dict(live, ci=ci)
-    issue = issue_verdict(live, cfg, entry) if policy.needs_issue(category, cfg, live["author"]) and not excluded else None
+    issue = (issue_verdict(live, cfg, entry, ledger.get("issues"))
+             if policy.needs_issue(category, cfg, live["author"]) and not excluded else None)
     if issue:
         run["prs"].setdefault(key, {})["issue_check"] = issue
     issue_ok = bool(issue and issue["verdict"] == "ok")
@@ -883,6 +886,8 @@ def cmd_record(args, cfg, st):
     if args.issue_flag:
         entry["issue_flag"] = args.issue_flag
         history(entry, run, f"issue link flagged by hand: {args.issue_flag}")
+    elif args.issue_flag == "" and entry.pop("issue_flag", None):
+        history(entry, run, "issue link flag cleared")
     st.save_ledger(ledger)
     st.save_run(run)
     print(f"recorded {key}")
@@ -980,10 +985,10 @@ def cmd_review(args, cfg, st):
         entry0 = ledger["prs"].get(key) or {}
         category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
         if policy.needs_issue(category, cfg, live["author"]):
-            v = issue_verdict(live, cfg, entry0)
+            v = issue_verdict(live, cfg, entry0, ledger.get("issues"))
             if v["verdict"] != "ok":
-                die(f"refused: a PR without a valid issue is never approved ({v['why']}); "
-                    "fix its nits and list it for the user, who approves it")
+                die(f"refused: a big PR without a valid issue is never approved ({v['why']}); "
+                    "validate a contributor's issue first (SKILL.md §2c), otherwise list it for the user")
         standing = policy.standing_change_requests(live)
         if standing:
             die(f"refused: changes requested by {', '.join(standing)} still stand on {key}; once every item is "
@@ -1372,7 +1377,7 @@ def cmd_merge_approved(args, cfg, st):
         entry0 = ledger_now.get(key) or {}
         category, _, _ = category_for(live, cfg, run_prs.get(key) or {}, entry0)
         if policy.needs_issue(category, cfg, live["author"]):
-            v = issue_verdict(live, cfg, entry0)
+            v = issue_verdict(live, cfg, entry0, ledger.get("issues"))
             if v["verdict"] != "ok":
                 blockers.append(f"no valid issue ({v['why']}): the user approves it")
         if blockers:
@@ -1478,15 +1483,24 @@ def issue_refs(pr: dict, cfg: dict) -> tuple[list[tuple[str, int]], list[str]]:
     return list(gh_refs), sorted(jira)
 
 
-def github_issue_status(repo: str, number: int, pr_author: str, core: set[str]) -> dict | None:
+def github_issue_status(repo: str, number: int, pr_author: str, core: set[str], known: dict | None = None) -> dict | None:
+    """One linked issue: valid when the core team opened it, assigned it to the PR author, or a
+    core approval or your validation is in the ledger's `issues` (validate-issue, close-invalid)."""
     data = rest(f"repos/{repo}/issues/{number}", check=False) or {}
     if not data or data.get("pull_request"):
         return None
     author = (data.get("user") or {}).get("login") or "ghost"
     out = {"ref": f"{repo}#{number}", "url": data.get("html_url"), "title": data.get("title"),
-           "state": data.get("state"), "author": author, "signals": []}
+           "state": data.get("state"), "state_reason": data.get("state_reason"), "author": author, "signals": []}
     if policy.norm_login(author) in core:
         out.update(ok=True, why=f"opened by core team ({author})")
+        return out
+    mine = (known or {}).get(out["ref"]) or {}
+    if mine.get("verdict") == "valid":
+        out.update(ok=True, why=f"opened by {author}; validated ({mine.get('kind')}): {mine.get('evidence')}")
+        return out
+    if mine.get("verdict") == "invalid":
+        out.update(ok=False, why=f"opened by {author}; closed by you as not reproducible: {mine.get('why')}")
         return out
     for ev in rest(f"repos/{repo}/issues/{number}/events?per_page=100", check=False) or []:
         actor = policy.norm_login((ev.get("actor") or {}).get("login"))
@@ -1504,17 +1518,18 @@ def github_issue_status(repo: str, number: int, pr_author: str, core: set[str]) 
         who = (c.get("user") or {}).get("login") or ""
         if policy.norm_login(who) in core:
             out["signals"].append(f"comment by {who} on {(c.get('created_at') or '')[:10]}")
-    out.update(ok=False, why=f"opened by {author}, not core team; not assigned to the PR author by core team")
+    out.update(ok=False, why=f"opened by {author}, not core team, not assigned to the PR author by core team, "
+                             "not validated (SKILL.md §2c)")
     return out
 
 
-def issue_verdict(pr: dict, cfg: dict, entry: dict | None = None) -> dict:
+def issue_verdict(pr: dict, cfg: dict, entry: dict | None = None, known: dict | None = None) -> dict:
     if (entry or {}).get("issue_flag"):
         return {"verdict": "flag", "why": entry["issue_flag"], "jira": [], "issues": [], "at": iso(now_utc())}
     core = {policy.norm_login(x) for x in cfg["issue_check"]["core_team"]}
     gh_refs, jira = issue_refs(pr, cfg)
     pr_author = pr["author"].get("login") or ""
-    issues = [s for s in (github_issue_status(r, n, pr_author, core) for r, n in gh_refs) if s]
+    issues = [s for s in (github_issue_status(r, n, pr_author, core, known) for r, n in gh_refs) if s]
     if jira:
         verdict, why = "ok", "Jira " + ", ".join(jira)
     elif any(i["ok"] for i in issues):
@@ -1543,13 +1558,126 @@ def cmd_issue_check(args, cfg, st):
                 or not policy.needs_issue(category, cfg, pr["author"])):
             rec.pop("issue_check", None)
             continue
-        v = rec["issue_check"] = issue_verdict(pr, cfg, entry)
+        v = rec["issue_check"] = issue_verdict(pr, cfg, entry, ledger.get("issues"))
         flagged += v["verdict"] == "flag"
         ok += v["verdict"] == "ok"
         if v["verdict"] == "flag":
-            print(f"FLAG {key} ({pr['author'].get('login')}, {category}): {v['why']}")
+            todo = [i["ref"] for i in v["issues"] if not i["ok"] and i["state"] == "open"]
+            print(f"FLAG {key} ({pr['author'].get('login')}, {category}): {v['why']}"
+                  + (f"\n  VALIDATE {', '.join(todo)}: bug or improvement -> validate-issue, "
+                     "a bug that does not reproduce -> close-invalid, a new feature -> stays B (SKILL.md §2c)"
+                     if todo else ""))
     st.save_run(run)
     print(f"issue check: {flagged} flagged, {ok} linked to an approved issue")
+
+
+def _linked_issue(live: dict, cfg: dict, number: int, known: dict) -> dict | None:
+    gh_refs, _ = issue_refs(live, cfg)
+    if (live["repo"], number) not in gh_refs:
+        die(f"refused: {live['repo']}#{number} is not named in the PR's title, body or closing references")
+    core = {policy.norm_login(x) for x in cfg["issue_check"]["core_team"]}
+    return github_issue_status(live["repo"], number, live["author"].get("login") or "", core, known)
+
+
+def _on_default_branch(repo: str, sha: str) -> str:
+    if not _verify_evidence(f"https://github.com/{repo}/commit/{sha}"):
+        die(f"refused: {sha} is not a commit on the default branch; name the develop commit the check ran on")
+    return sha
+
+
+def cmd_validate_issue(args, cfg, st):
+    """Mark a contributor's issue valid: a bug you reproduced on develop, a needed improvement, or a core
+    team member's approving comment (user, 2026-12-17). Posts your thanks on the issue, never on the PR."""
+    repo, number = parse_key(args.key, cfg)
+    key = key_of(repo, number)
+    run = st.require_run()
+    ledger = st.ledger()
+    live = fetch_live(repo, number)
+    _refuse_excluded(live, cfg)
+    if policy.is_bot(live["author"], cfg):
+        die("refused: a bot PR needs no issue")
+    if (ledger["prs"].get(key) or {}).get("issue_flag"):
+        die(f"refused: the issue link is flagged by hand ({ledger['prs'][key]['issue_flag']}); "
+            "clear it with `record --issue-flag ''` only if that flag was wrong")
+    known = ledger.setdefault("issues", {})
+    ref = f"{repo}#{args.issue}"
+    target = _linked_issue(live, cfg, args.issue, known)
+    core = {policy.norm_login(x) for x in cfg["issue_check"]["core_team"]}
+    if args.core_approval:
+        m = re.match(r"https://github\.com/[^/]+/[^/]+/issues/\d+#issuecomment-(\d+)$", args.core_approval)
+        c = (rest(f"repos/{repo}/issues/comments/{m.group(1)}", check=False) or {}) if m else {}
+        who = (c.get("user") or {}).get("login") or ""
+        if not (c.get("issue_url") or "").endswith(f"/repos/{repo}/issues/{args.issue}"):
+            die("refused: --core-approval must be the URL of a comment on that issue")
+        if policy.norm_login(who) not in core:
+            die(f"refused: the comment is by {who or 'nobody'}, not a core team member")
+        refusal = policy.issue_validation_refusal(target, "improvement", known.get(ref))
+        if refusal:
+            die(f"refused: {refusal}")
+        record = {"verdict": "valid", "kind": "core-approved", "evidence": f"approved by {who} in {args.core_approval}",
+                  "comment": args.core_approval}
+    else:
+        if not (args.kind and args.evidence and args.develop_sha and args.comment_file):
+            die("refused: give --kind, --evidence, --develop-sha and --comment-file (or --core-approval URL)")
+        refusal = policy.issue_validation_refusal(target, args.kind, known.get(ref))
+        if refusal:
+            die(f"refused: {refusal}")
+        _on_default_branch(repo, args.develop_sha)
+        _check_body(args.comment_file, {"author": {"login": target["author"]}}, cfg)
+        out = gh(["issue", "comment", str(args.issue), "--repo", repo, "--body-file", args.comment_file], retries=1) or ""
+        record = {"verdict": "valid", "kind": args.kind, "evidence": args.evidence,
+                  "develop_sha": args.develop_sha, "comment": out.strip().splitlines()[-1] if out.strip() else None}
+    record.update({"pr": key, "run": run["id"], "at": iso(now_utc()), "url": target["url"]})
+    known[ref] = record
+    entry = entry_for(ledger, key)
+    history(entry, run, f"issue {ref} validated ({record['kind']}): {record['evidence']}")
+    st.save_ledger(ledger)
+    rec_for(run, key)["issue_check"] = issue_verdict(live, cfg, entry, known)
+    st.save_run(run)
+    print(f"validated {ref} ({record['kind']}) for {key}" + (f"; comment {record['comment']}" if record.get("comment") else ""))
+
+
+def cmd_close_invalid(args, cfg, st):
+    """Close a PR and the contributor issue it fixes when the issue does not reproduce on develop
+    (user, 2026-12-17). The issue closes as not planned with your comment, then the PR with its own."""
+    repo, number = parse_key(args.key, cfg)
+    key = key_of(repo, number)
+    run = st.require_run()
+    ledger = st.ledger()
+    live = fetch_live(repo, number)
+    known = ledger.setdefault("issues", {})
+    ref = f"{repo}#{args.issue}"
+    target = _linked_issue(live, cfg, args.issue, known)
+    refusal = policy.invalid_close_refusal(live, issue_verdict(live, cfg, None, known), target, known.get(ref), cfg)
+    if refusal:
+        die(f"close-invalid refused: {refusal}")
+    _on_default_branch(repo, args.develop_sha)
+    _check_body(args.pr_comment_file, live, cfg)
+    if target["state"] == "open":
+        if not args.issue_comment_file:
+            die("close-invalid refused: the issue is open; give the comment that closes it (--issue-comment-file)")
+        _check_body(args.issue_comment_file, {"author": {"login": target["author"]}}, cfg)
+        gh(["issue", "comment", str(args.issue), "--repo", repo, "--body-file", args.issue_comment_file], retries=1)
+        gh(["issue", "close", str(args.issue), "--repo", repo, "--reason", "not planned"], retries=1)
+        known[ref] = {"verdict": "invalid", "why": args.why, "evidence": args.tried, "develop_sha": args.develop_sha,
+                      "pr": key, "run": run["id"], "at": iso(now_utc()), "url": target["url"]}
+        st.save_ledger(ledger)
+    gh(["pr", "comment", str(number), "--repo", repo, "--body-file", args.pr_comment_file], retries=1)
+    gh(["pr", "close", str(number), "--repo", repo], retries=1)
+    why = f"{ref} does not reproduce on develop {args.develop_sha[:9]}: {args.why}"
+    entry = entry_for(ledger, key)
+    entry["state"] = "closed"
+    entry["closed"] = {"run": run["id"], "why": why, "evidence": [target["url"]], "salvage": "none: the issue does not reproduce"}
+    history(entry, run, f"closed with {ref}: {why}")
+    rec_for(run, key).update({"bucket": "E", "why": why, "evidence": [target["url"], f"tried: {args.tried}"],
+                              "salvage": "none: the issue does not reproduce",
+                              "title": live["title"], "author": live["author"].get("login"), "url": live["url"]})
+    st.save_ledger(ledger)
+    st.save_run(run)
+    print(f"closed {key} and {ref}: {why}")
+    others = open_prs_naming(repo, args.issue, number)
+    if others:
+        print(f"other open PRs name {ref}: {', '.join(f'#{o}' for o in others)}; check each and close it with close-invalid")
 
 
 def cmd_report(args, cfg, st):
@@ -1625,13 +1753,23 @@ def cmd_report(args, cfg, st):
     flagged = sorted((k, inv["prs"][k], r) for k, r in run["prs"].items()
                      if (r.get("issue_check") or {}).get("verdict") == "flag" and k in inv["prs"]
                      and r.get("bucket") not in ("A", "E"))
-    lines += [f"## I. PRs for you to validate: issue link ({len(flagged)})", "",
-              "Reviewed as usual and never approved or merged; listed because they have no Jira key and no linked"
-              " GitHub issue the core team opened or assigned to the PR author (`prs.py issue-check`).", ""]
+    lines += [f"## I. Big PRs for you to validate: issue link ({len(flagged)})", "",
+              "Reviewed as usual and never approved or merged; listed because they have no Jira key, no linked"
+              " GitHub issue the core team opened or approved, and no contributor issue you validated (a new"
+              " feature, a bug that could not be tested, or no issue at all) (`prs.py issue-check`).", ""]
     for k, p, r in flagged:
         lines += item(k, p, r, {}, [r["issue_check"]["why"], f"review state: {r.get('bucket') or 'N'}"])
     if not flagged:
         lines.append("None." if any("issue_check" in r for r in run["prs"].values()) else "Not checked: run `prs.py issue-check`.")
+    lines.append("")
+    judged = sorted((ref, r) for ref, r in (ledger.get("issues") or {}).items() if r.get("run") == run["id"])
+    lines += [f"## V. Contributor issues you validated or closed ({len(judged)})", ""]
+    for ref, r in judged:
+        head = f"- [{ref}]({r.get('url')}) for {r.get('pr')}: "
+        lines.append(head + (f"valid ({r.get('kind')}): {r.get('evidence')}" if r["verdict"] == "valid"
+                             else f"closed with its PR, does not reproduce: {r.get('why')} (tried: {r.get('evidence')})"))
+    if not judged:
+        lines.append("None.")
     lines.append("")
     lines += [
         "## H. Overall summary", "",
@@ -1832,6 +1970,23 @@ def main(argv=None):
     s.add_argument("--comment-file", required=True)
     s = sub.add_parser("issue-check")
     s.add_argument("keys", nargs="*", help="limit to these PRs; default every open non-excluded PR in the inventory")
+    s = sub.add_parser("validate-issue")
+    s.add_argument("key")
+    s.add_argument("--issue", type=int, required=True, help="the contributor's issue number the PR names")
+    s.add_argument("--kind", choices=["bug", "improvement", "feature"],
+                   help="feature is refused: a new feature needs the core team")
+    s.add_argument("--evidence", help="how you reproduced the bug, or why the improvement is needed, on develop")
+    s.add_argument("--develop-sha", help="the develop commit the reproduction or check ran on")
+    s.add_argument("--comment-file", help="your thanks and verdict, posted on the issue")
+    s.add_argument("--core-approval", help="instead: the URL of a core team member's comment approving the issue")
+    s = sub.add_parser("close-invalid")
+    s.add_argument("key")
+    s.add_argument("--issue", type=int, required=True)
+    s.add_argument("--why", required=True, help="what the issue claims and what develop does instead")
+    s.add_argument("--tried", required=True, help="the steps or test you ran on develop")
+    s.add_argument("--develop-sha", required=True)
+    s.add_argument("--pr-comment-file", required=True)
+    s.add_argument("--issue-comment-file", help="required while the issue is open")
     s = sub.add_parser("update-branch")
     s.add_argument("key")
     s = sub.add_parser("approve-runs")

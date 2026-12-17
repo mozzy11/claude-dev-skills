@@ -290,21 +290,80 @@ class Scenarios(unittest.TestCase):
         d, gate, category = evaluate(big, issue_ok=True)
         self.assertEqual((category, d["bucket"], d["actions"]), ("major", "A", ["approve", "merge"]))
 
-    def test_04a_regular_pr_without_a_valid_issue_is_left_for_the_user(self):
-        # user, 2026-12-16: "the only PRs you didn't merge are the ones which don't have a valid issue
-        # either jira or github, those need my approval"
+    def test_04a_small_pr_without_a_valid_issue_merges_on_green(self):
+        # user, 2026-12-17: "remember small PRs can be merged even without a valid issue"
+        human = {"__typename": "User", "login": "contributor1"}
+        self.assertFalse(policy.needs_issue("regular", CFG, human))
+        self.assertTrue(policy.needs_issue("major", CFG, human))
+        self.assertFalse(policy.needs_issue("low-risk", CFG))
         pr = make_pr(reviews=[review("kakumba", "APPROVED", "sha2")], reviewer_permissions={"kakumba": "write"},
                      reviewDecision="APPROVED")
         d, gate, category = evaluate(pr, issue_ok=False)
-        self.assertEqual((category, d["bucket"], d["actions"]), ("regular", "B", []))
-        self.assertIn(policy.NO_VALID_ISSUE, gate)
-        for result in ("fixed", "clean"):
-            d, _, _ = evaluate(pr, review_result=result, reviewed_sha="sha2", issue_ok=False)
-            self.assertNotIn("approve", d["actions"])
-            self.assertNotIn("merge", d["actions"])
-        self.assertFalse(policy.needs_issue("low-risk", CFG))
+        self.assertEqual((category, d["bucket"], d["actions"]), ("regular", "A", ["approve", "merge"]))
+        self.assertNotIn(policy.NO_VALID_ISSUE, gate)
+        d, _, _ = evaluate(pr, review_result="fixed", reviewed_sha="sha2", issue_ok=False)
+        self.assertEqual((d["bucket"], d["actions"]), ("G", ["wait-ci"]))
         d, gate, _ = evaluate(LODASH, issue_ok=False)
         self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]))
+
+    def test_04c_you_validate_a_contributor_bug_or_improvement_never_a_feature(self):
+        # user, 2026-12-17: "if the issue fixes a bug or an improvement, but not a new feature ... if you find
+        # the bug reproducible or the improvement necessary ... validate it and consider the issue valid";
+        # "be careful about UI improvement that introduces new features"
+        open_issue = {"ref": "r#7", "ok": False, "state": "open", "why": "opened by contributor1, not core team"}
+        self.assertIsNone(policy.issue_validation_refusal(open_issue, "bug"))
+        self.assertIsNone(policy.issue_validation_refusal(open_issue, "improvement"))
+        self.assertIn("new feature", policy.issue_validation_refusal(open_issue, "feature"))
+        self.assertIn("unknown kind", policy.issue_validation_refusal(open_issue, "chore"))
+        self.assertIn("already valid", policy.issue_validation_refusal(dict(open_issue, ok=True, why="opened by core team (pmanko)"), "bug"))
+        closed = dict(open_issue, state="closed", state_reason="completed")
+        self.assertIn("superseded", policy.issue_validation_refusal(closed, "bug"))
+        self.assertIn("not reproducible", policy.issue_validation_refusal(open_issue, "bug", {"verdict": "invalid", "at": "2026-12-17T10:00:00Z"}))
+        self.assertIn("not an issue", policy.issue_validation_refusal(None, "bug"))
+        d, _, _ = evaluate(self._major_feature(), issue_ok=True)
+        self.assertEqual((d["bucket"], d["actions"]), ("A", ["approve", "merge"]),
+                         "a big PR on an issue you validated merges like one on a core team issue")
+
+    def test_04d_close_invalid_only_for_a_contributor_issue_nobody_validated(self):
+        # user, 2026-12-17: "if you find an invalid issue ie one not created by core team and issue not
+        # reproducible, close both the PR and issue with a comment"
+        pr = make_pr()
+        flag = {"verdict": "flag", "why": "r#7 opened by contributor1"}
+        open_issue = {"ref": "r#7", "ok": False, "state": "open", "why": "opened by contributor1, not core team"}
+        self.assertIsNone(policy.invalid_close_refusal(pr, flag, open_issue, None, CFG))
+        self.assertIn("valid issue", policy.invalid_close_refusal(pr, {"verdict": "ok", "why": "Jira OGC-12"}, open_issue, None, CFG))
+        self.assertIn("issue is valid", policy.invalid_close_refusal(pr, flag, dict(open_issue, ok=True, why="validated (bug)"), None, CFG))
+        self.assertIn("excluded", policy.invalid_close_refusal(make_pr(author={"login": "pmanko"}), flag, open_issue, None, CFG))
+        self.assertIn("bot PR", policy.invalid_close_refusal(LODASH, flag, open_issue, None, CFG))
+        self.assertIn("is closed", policy.invalid_close_refusal(dict(pr, state="CLOSED"), flag, open_issue, None, CFG))
+        closed = dict(open_issue, state="closed", state_reason="not_planned")
+        self.assertIn("superseded", policy.invalid_close_refusal(pr, flag, closed, None, CFG))
+        self.assertIsNone(policy.invalid_close_refusal(pr, flag, closed, {"verdict": "invalid"}, CFG),
+                          "a second PR on an issue close-invalid already closed is closed too")
+
+    def test_04e_issue_status_reads_your_validations_from_the_ledger(self):
+        issue = {"user": {"login": "contributor9"}, "html_url": "https://github.com/r/x/issues/7", "title": "t",
+                 "state": "open", "state_reason": None}
+        calls = []
+
+        def fake_rest(path, *a, **kw):
+            calls.append(path)
+            return issue if path.endswith("/issues/7") else []
+
+        saved, prs.rest = prs.rest, fake_rest
+        try:
+            core = {"pmanko"}
+            s = prs.github_issue_status("r/x", 7, "contributor1", core)
+            self.assertFalse(s["ok"])
+            self.assertIn("not validated", s["why"])
+            s = prs.github_issue_status("r/x", 7, "contributor1", core, {"r/x#7": {"verdict": "valid", "kind": "bug", "evidence": "repro"}})
+            self.assertTrue(s["ok"])
+            self.assertIn("validated (bug)", s["why"])
+            s = prs.github_issue_status("r/x", 7, "contributor1", core, {"r/x#7": {"verdict": "invalid", "why": "no repro"}})
+            self.assertFalse(s["ok"])
+            self.assertIn("not reproducible", s["why"])
+        finally:
+            prs.rest = saved
 
     def test_04b_your_approval_given_during_this_run_counts_for_the_merge(self):
         pr = make_pr(reviews=[review("mozzy11", "APPROVED", "sha2", DURING)], reviewer_permissions={"mozzy11": "admin"},
@@ -432,7 +491,7 @@ class Scenarios(unittest.TestCase):
             d, gate, _ = evaluate(pr, issue_ok=False)
             self.assertIn("merge", d["actions"])
             self.assertFalse(policy.needs_issue("regular", CFG, pr["author"]))
-        self.assertTrue(policy.needs_issue("regular", CFG, {"__typename": "User", "login": "contributor1"}))
+        self.assertTrue(policy.needs_issue("major", CFG, {"__typename": "User", "login": "contributor1"}))
 
     def test_12_low_risk_merges_past_branch_protection(self):
         """User decision 2026-11-23: low-risk maintenance may bypass admin rules."""

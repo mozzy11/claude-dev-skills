@@ -1,6 +1,6 @@
 ---
 name: review-all-prs
-description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), approves and merges every regular or big PR that has a valid issue (a Jira key, or a GitHub issue the core team opened or assigned) once its nits are fixed, no change request stands and every check is green (never past protection), fixes the nits of a PR without a valid issue but never approves or merges it and lists it for the user's approval (never commenting on the PR about its issue), closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
+description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), approves and merges every small PR, and every big PR on a valid issue (a Jira key, a GitHub issue the core team created or approved, or a contributor's bug or improvement issue it validated on develop, never a new feature), once its nits are fixed, no change request stands and every check is green (never past protection), fixes the nits of a big PR without a valid issue but never approves or merges it and lists it for the user's approval (never commenting on the PR about its issue), closes a PR together with its contributor issue when the issue does not reproduce, closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
 ---
 
 # Review all PRs
@@ -117,7 +117,8 @@ the report for the user.
      (resolve the addressed ones), then `gh pr merge --squash
      --match-head-commit <sha>`, adding `--admin` only for the up-to-date
      rule (memory `merge-means-now-admin-bypass`).
-   - **Merge every approved PR that has a valid issue, in every run**
+   - **Merge every approved PR, in every run** (a big one only on a valid
+     issue, §2c)
      (user, 2026-12-16: "merge all approved PRs as long as they have valid
      issues, and all CI checks are green"; "the only PRs you didn't merge
      are the ones which don't have a valid issue either jira or github,
@@ -129,14 +130,14 @@ the report for the user.
      `reconcile` in §7, and whenever the user says "merge all the approved
      PRs". It merges every open PR whose own latest decisive review (thread
      replies are COMMENTED and do not count) approves the current head,
-     approvals posted in this run included, with a valid issue (low-risk
-     maintenance and every bot PR are exempt: a bot update needs only
-     every validation check green, user 2026-12-16), every check green and fresh, no change
+     approvals posted in this run included, with a valid issue for a big
+     PR (small PRs, low-risk maintenance and every bot PR need none: a bot
+     update needs only every validation check green, user 2026-12-16),
+     every check green and fresh, no change
      request, no open thread and GitHub CLEAN; no update-branch and no
-     `--admin` between merges. A PR without a valid issue is skipped even
-     when it carries an approval (#5231, and the small PRs approved before
-     2026-12-16): it goes to B and the final message for the user's
-     approval. For each other SKIP, act on the reason: a moved head gets
+     `--admin` between merges. A big PR without a valid issue is skipped
+     even when it carries an approval (#5231): it goes to B and the final
+     message for the user's approval. For each other SKIP, act on the reason: a moved head gets
      the new commits reviewed, a thread the code already addresses gets a
      reply and resolve, red or stale CI gets a kick, then rerun the command
      for those keys. Report every PR not merged with its reason.
@@ -166,8 +167,8 @@ the report for the user.
    are fixed or the change request is fully addressed, and ci is green and
    its approved by me (claude), please merge. dont trust someone else's
    approval"). New commits after your approval need your review and a new
-   approval of that head. The PR also needs a valid issue (§7 issue check,
-   bots exempt) and your clean review of the head.
+   approval of that head. A big PR also needs a valid issue (§2c) and
+   every PR your clean review of the head.
 5. **Low-risk is mechanical** (`policy.classify`). You can raise a category
    (`record --category major --why ...`). You can lower major to regular
    only with a reason. You can never make a PR low-risk by hand. When unsure,
@@ -220,7 +221,7 @@ then the step below, then `prs.py decide <key>`, then carry out its actions
 | `check-obsolete` | §4. If it is not obsolete, continue with the step shown as `(then ...)`. |
 | `gate` | The head is unchanged since your last clean review. Read the comments and reviews posted since that review. If nothing new, go straight to `decide` (no re-review, no re-test). If something new, review it as `re-review`. |
 | `verify-fixes` | §5e: verify the fixes from an earlier run. |
-| `waiting-on-author` | A **small** PR, or a big PR whose standing request is only nits (§2a step 4): do the requested changes yourself, then approve and merge it on green, only when it has a valid issue (without one: fix, do not approve, B). A big PR with a major request: `prs.py record <key> --review waiting-on-author`, then `decide` (C), with no new review or comment. |
+| `waiting-on-author` | A **small** PR, or a big PR whose standing request is only nits (§2a step 4): do the requested changes yourself, then approve and merge it on green; a big one only on a valid issue (§2c; without one: fix, do not approve, B). A big PR with a major request: `prs.py record <key> --review waiting-on-author`, then `decide` (C), with no new review or comment. |
 | `low-risk-review` | §3. |
 | `review-approved`, `re-review`, `review-major`, `review` | Deep review, §2a. |
 
@@ -341,31 +342,33 @@ reason, and the final message names that count.
    finding yourself on its branch (§5, the scope limit in §5a does not
    apply), including a missing regression test, a conflict with develop, a
    changeset renumber, formatting, scope noise and review-thread nits from
-   anyone (Copilot included); reply on and resolve those threads; then,
-   when it has a valid issue, **approve it in the same run** with a body
-   naming what you changed, and merge it in the same run as soon as every
-   check is green on that head (`merge-approved` in §7 catches the ones
-   that turn green late). Without a valid issue, fix the same things but
-   do not approve: it goes to B for the user's approval. A
+   anyone (Copilot included); reply on and resolve those threads; then
+   **approve it in the same run**, with or without an issue (user,
+   2026-12-17: "remember small PRs can be merged even without a valid
+   issue"), with a body naming what you changed, and merge it in the same
+   run as soon as every check is green on that head (`merge-approved` in
+   §7 catches the ones that turn green late). A
    standing change request of yours on a small PR is converted the same
    way when the run reaches it (`waiting-on-author` included): do the fix,
    then approve. Only when the fix needs a product decision you cannot
    default safely (which of two behaviours the lab wants), name it in G
    and still fix everything else.
-   **Every regular and big PR depends on its issue** (user, 2026-12-02 for
-   big PRs: "the only big PRs you fix and merge are the ones with valid
-   issues"; widened to every PR on 2026-12-16; "only request
+   **Big PRs depend on their issue** (user, 2026-12-02: "the only big PRs
+   you fix and merge are the ones with valid issues"; widened to every PR
+   on 2026-12-16, back to big PRs on 2026-12-17; "only request
    changes if the changes requested are major ... a change in strategy, a
    regression introduced ... for minor nit picks fix those, wait for CI and
    merge"; "in case a PR has no valid issue, you do everything you've been
    doing, simply let me know the PRs without a valid issue"). `prs.py
-   show`/`decide` carry the issue verdict (§7 issue check).
+   show`/`decide` carry the issue verdict; a contributor's issue gets
+   validated or closed now, during the review (§2c).
    **Never post anything on a PR about its issue link, its issue's author
    or core-team approval**: no comment, no review line, no question. That
-   judgement is the user's; it goes only into the report and the final
-   message (user, 2026-12-02, after 15 such comments had to be deleted).
-   - **On a valid issue** (Jira key, or a GitHub issue the core
-     team opened or assigned to the author): nits are fixed by you exactly
+   judgement goes only into the report and the final message (user,
+   2026-12-02, after 15 such comments had to be deleted). Your validation
+   comment goes on the issue; the only PR comment about an issue is
+   close-invalid's (§2c).
+   - **On a valid issue** (§2c): nits are fixed by you exactly
      as on a small PR, then approve; it merges on that approval and green
      checks like a regular PR (`approved-major`), never past branch
      protection. A **major problem** (a regression, a wrong approach or
@@ -373,8 +376,8 @@ reason, and the final message names that count.
      a schema decision that needs the author) becomes `--issue "..."` and
      a change request; you do not fix anything on that PR, the author
      does all of it.
-   - **Without a valid issue** (no Jira key, and no GitHub issue the core
-     team opened or assigned to the author), big or small: review it and
+   - **Without a valid issue** (none linked, a contributor's issue asking
+     for a new feature, or a bug you could not test): review it and
      fix its nits as for a PR on a valid issue (a change request only for
      a major problem), but **never approve it and never merge it** (user,
      2026-12-02: "a PR without a valid issue doesn't get approved, only fix
@@ -448,6 +451,66 @@ reason, and the final message names that count.
   review all PRs including #5083"; #5083 had been walked and recorded
   clean, but nothing showed on GitHub while E2E waited in the queue.)
 
+### 2c. Valid issues, and validating a contributor's issue
+
+**A valid issue is one a core team member created or approved** (user,
+2026-12-17). Only big PRs need one to merge; small PRs, low-risk
+maintenance and bots never do. `show`, `decide` and `issue-check` give the
+verdict, and `issue-check` prints `VALIDATE <issue>` for each one to judge.
+
+- **Valid without you:** a Jira key (look it up with `getJiraIssue`; a key
+  that does not exist gets `record --issue-flag "OGC-n not found in
+  Jira"`), a GitHub issue opened by `issue_check.core_team`, or one a core
+  team member assigned to the PR author. A core team member's comment that
+  approves the issue ("go ahead", "yes, please fix this") counts too:
+  `prs.py validate-issue <key> --issue <n> --core-approval <comment URL>`
+  records it and posts nothing.
+- **A contributor's issue you validate yourself** (user, 2026-12-17: "if
+  the issue fixes a bug or an improvement, but not a new feature ... if you
+  find the bug reproducible or the improvement necessary like an API
+  improvement ... validate it and consider the issue valid"). Read the
+  issue and the PR, then sort the issue:
+  - **Bug:** reproduce it on upstream/develop with a test that fails there,
+    or with the issue's steps on the dev stack running develop (fresh
+    page, modals answered: memory `verify-before-registering-defect`). The
+    PR's regression test failing on develop counts.
+  - **Improvement:** an API improvement, performance, validation,
+    accessibility, wording, or the styling or layout of something that
+    exists. Confirm on develop that the problem it names is real.
+  - **New feature:** anything that adds a capability, such as a new screen,
+    page, field, button, report, workflow or setting, or a new endpoint.
+    **Never validate it** (user, 2026-12-17: "be careful about UI
+    improvements that introduce new features"); `record --issue-flag "new
+    feature: <what>"`, and the PR stays in B for the user. A PR that adds a
+    feature beyond its bug or improvement issue gets the same flag.
+
+  Reproduced or confirmed: `prs.py validate-issue <key> --issue <n> --kind
+  bug|improvement --evidence "<what you ran and saw>" --develop-sha <sha>
+  --comment-file <file>`. It posts the comment on the issue, never the PR,
+  and records the issue valid in the ledger for every PR that names it.
+  The comment is two or three lines in mozzy11's voice: thanks, what you
+  checked, and that it is valid ("Thanks for reporting this, @x. I
+  reproduced it on develop: <steps and result>. This is a valid issue.").
+  The PR then continues as a big PR on a valid issue (§2a step 4).
+- **Not reproducible: close the PR and the issue** (user, 2026-12-17: "if
+  you find an invalid issue ie one not created by core team and issue not
+  reproducible, close both the PR and issue with a comment"). Only after a
+  real attempt with the issue's steps, data and setup on develop. A repro
+  that needs what you lack (an analyzer, the Bridge, a site's data) is
+  untested, not unreproducible: B, with that reason. An improvement whose
+  problem is real but whose value you doubt is the user's call (B). Then
+  `prs.py close-invalid <key> --issue <n> --why "<what the issue says,
+  what develop does>" --tried "<steps or test>" --develop-sha <sha>
+  --issue-comment-file <f> --pr-comment-file <f>`. It refuses a PR with a
+  Jira key or any valid issue, a core team issue, one you validated, and
+  excluded or bot PRs; it closes the issue as not planned, then the PR,
+  each with its comment, and records E. Both comments thank the person,
+  say what you tried on which develop commit and what happened, and invite
+  a reopen with steps, data or a screenshot. It lists other open PRs that
+  name the issue: check each and close it the same way. This holds for a
+  small PR too.
+- Section V of the report lists every issue validated or closed in the run.
+
 ## 3. Low-risk maintenance PRs
 
 Low-risk means a Dependabot or Renovate update where every bump is a patch,
@@ -483,10 +546,11 @@ In plain terms (user, 2026-11-23):
   for bot updates is the PR passes all validation checks"). A bot bump
   above the low-risk limits (a major version, more than 10 updates) is
   reviewed the same way and merges on a clean review and green checks;
-  one that breaks the build is still closed, never fixed. A human's regular or big PR merges on
-  a valid issue, a clean review, your approval and green checks, in the
-  same run (§0 rule 4); one without a valid issue is never approved or
-  merged by this skill (B, the user approves it).
+  one that breaks the build is still closed, never fixed. A human's small
+  PR merges on a clean review, your approval and green checks, in the
+  same run (§0 rule 4); a big one also needs a valid issue (§2c), and
+  without one it is never approved or merged by this skill (B, the user
+  approves it).
 - **The review finds nothing** (a clean version bump) and **every validation
   check is green** → merge it in this run.
 - **You push a fix** → stop. Its checks run, and the **next** run verifies
@@ -678,7 +742,7 @@ then `--issue-fixed I<n>` for each issue the commit fixes.
 recorded issue is fixed (`--issue-fixed` for any still open). Review the
 whole updated diff for anything new, including author pushes since. Record
 `--review clean --sha <head>`, then `decide`. A low-risk PR merges as
-**after-fix**. A regular or big PR on a valid issue is approved and merges as approved-regular or approved-major.
+**after-fix**. A regular PR, or a big PR on a valid issue, is approved and merges as approved-regular or approved-major.
 A PR with issues left stays in C.
 
 ## 6. CI sweep (after the per-PR loop)
@@ -695,8 +759,8 @@ Run it with `run_in_background` and Bash `timeout: 7200000`; its completion
 notice ends the wait. Then for each key:
 - A regular or major PR you fixed: confirm the head is your fix on top of
   what you reviewed. Record `--review clean --sha <new head>`, then
-  `decide`, then act (with a valid issue it is approved and merged; without
-  one it stays in B).
+  `decide`, then act (it is approved and merged; a big PR without a valid
+  issue stays in B).
 - A PR whose branch you updated: the head moved to your base merge, so
   `decide` says "the head moved after the review". Confirm the head's
   parents are the reviewed sha and the base, and that `gh pr diff` shows the
@@ -725,10 +789,10 @@ notice ends the wait. Then for each key:
 ```
 waiting_runs.py     # NEW: PRs opened after the inventory (review them now); WAITING: heads with runs awaiting approval
 prs.py reconcile    # records PRs you merged outside prs.py (merge loops, by hand) as A in the run and ledger
-prs.py issue-check  # flags regular and big PRs without a valid issue (section I)
+prs.py issue-check  # flags big PRs without a valid issue (section I); VALIDATE lines are worked per §2c
 standing_crs.py     # again: a request answered during the run is cleared now, not next run
-prs.py merge-approved --dry-run; prs.py merge-approved   # every approved PR with a valid issue that turned green
-prs.py report       # sections A to I from the run records, written to reports/<id>.md
+prs.py merge-approved --dry-run; prs.py merge-approved   # every approved PR (a big one on a valid issue) that turned green
+prs.py report       # sections A to I and V from the run records, written to reports/<id>.md
 prs.py run-end      # stores each PR's state in the ledger for the next run
 ```
 
@@ -767,25 +831,16 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
   451 runs queued, 3 to 5 running).
 - **Issue link check** (user, 2026-12-02: "every other PR must have a link
   to the issue being worked on ... created or at least approved by a core
-  team member ... review the PR as usual and let me know so that I
-  validate"; widened from big PRs to every regular and big PR on
-  2026-12-16). Only bot PRs (Dependabot, Renovate, Transifex, any size) and low-risk maintenance (dependency bots within the
-  low-risk limits, Transifex, small docs or config) are exempt. The verdict
-  decides whether a PR may be approved and merged (§2a step 4): with a
-  valid issue it is; without one its nits are fixed but it is never
-  approved or merged, and the user is told. Nothing about the
-  issue is ever posted on the PR.
-  `issue-check` reads GitHub's linked issues, issue URLs and `#n`
-  references in the title and body (a `#n` that is a PR is ignored), and
-  Jira keys in the title, body or branch. A PR is fine when it names a
-  Jira key or a GitHub issue opened by `issue_check.core_team` (config) or
-  assigned to the PR author by one of them; otherwise it is flagged with
-  the reason and any core team activity on the issue (a label, a comment)
-  for the user to judge. Look up each Jira key it accepts with the
-  Atlassian tools (`getJiraIssue`) before approving the PR; for a key that
-  does not exist, `prs.py record <key> --issue-flag "OGC-n not found in
-  Jira"`, which turns the verdict into a flag. The final message lists section I in
-  full: link, author, and the reason, one line each.
+  team member"; 2026-12-17: big PRs only, and a contributor's bug or
+  improvement issue you validate counts, §2c). The verdict decides whether
+  a big PR may be approved and merged (§2a step 4). `issue-check` reads
+  GitHub's linked issues, issue URLs and `#n` references in the title and
+  body (a `#n` that is a PR is ignored), Jira keys in the title, body or
+  branch, and the ledger's validated and closed issues; a flagged PR shows
+  the reason and any core team activity on the issue (a label, a comment).
+  Every `VALIDATE` line is worked in the run (§2c) before the report. The
+  final message lists section I in full (link, author, reason, one line
+  each) and the issues of section V.
 
 - `report` exits 5 if the buckets do not add up to the PRs inspected. Fix
   the records (a PR without `decide` lands in N); never edit the numbers.
@@ -819,14 +874,17 @@ right column names the test that pins each row of the user's scenarios.
 
 | Situation | Outcome | Test |
 |---|---|---|
-| Regular on a valid issue, requested changes addressed, review clean, every check green, mergeable (another reviewer's approval does not count) | Approve if not yet on this head, then merge on your own approval (A, approved-regular) | `test_01` |
-| Regular on a valid issue, minor issues you fixed this run | wait-ci; green → re-check your commits → approve → merge (A) | `test_02` |
-| A human's regular or big PR without a valid issue (no Jira key, no GitHub issue the core team opened or assigned) | Reviewed and nits fixed; never approved or merged (B), listed for the user's approval; nothing about the issue is posted on the PR | `test_03`, `test_03a`, `test_04a`, `test_11` |
+| Regular (small), with or without an issue, requested changes addressed, review clean, every check green, mergeable (another reviewer's approval does not count) | Approve if not yet on this head, then merge on your own approval (A, approved-regular) | `test_01`, `test_04a` |
+| Regular, minor issues you fixed this run | wait-ci; green → re-check your commits → approve → merge (A) | `test_02` |
+| A human's big PR without a valid issue (no Jira key, no GitHub issue the core team created or approved, none you validated) | Reviewed and nits fixed; never approved or merged (B), listed for the user's approval; nothing about the issue is posted on the PR | `test_03`, `test_03a`, `test_11` |
+| Contributor's issue: a bug you reproduce on develop, or a needed improvement (API, styling, layout) | `validate-issue`, thanks posted on the issue; the big PR merges as on a core team issue | `test_04c`, `test_04e` |
+| Contributor's issue asking for a new feature (UI or other) | Never validated; `--issue-flag`, big PR stays B | `test_04c` |
+| Contributor's issue that does not reproduce on develop, nobody on the core team created, approved or validated it | `close-invalid`: issue and PR closed with comments (E) | `test_04d` |
 | Author inactive more than 90 days and the PR has merge conflicts (not core team, not a bot) | `prs.py close-stale` with its standard comment (E) | user, 2026-12-02 |
 | Big PR on a valid issue, review clean (nits fixed by you), checks green | Approve, then merge (A, approved-major), never past protection | `test_03b`, `test_03c`, `test_03d` |
 | Regular, or big, on a valid issue, never reviewed, review clean, checks green | Approve and merge in the same run (A); checks running → approve, wait-ci | `test_04` |
-| Small PR (not a big feature) with findings, first review or an old change request of yours | Fix every finding on its branch, resolve the threads; with a valid issue approve and merge once green on the fix, without one B. No change request | user, 2026-11-30, 2026-12-16 |
-| Your approval posted during this run, on the current head | Counts for the merge (valid issue and green checks still required) | `test_04b` |
+| Small PR (not a big feature) with findings, first review or an old change request of yours | Fix every finding on its branch, resolve the threads, approve, merge once green on the fix; no issue needed. No change request | user, 2026-11-30, 2026-12-17 |
+| Your approval posted during this run, on the current head | Counts for the merge (green checks, and a valid issue for a big PR, still required) | `test_04b` |
 | Low-risk, first encounter, no issues, checks green, rules met | Approve and merge (A, first-run) | `test_05` |
 | Low-risk, issues you fixed and pushed this run | D; stop, even if CI turns green | `test_06` |
 | Low-risk, fixed in an earlier run, fixes verified, checks green | Merge (A, after-fix); an issue still open → C | `test_07` |
