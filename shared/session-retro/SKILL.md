@@ -19,7 +19,7 @@ an improvement makes the work better or faster, never sloppier.
 - Skills: the skills repository
   `/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills`
   (GitHub `mozzy11/claude-dev-skills`), one folder per project:
-  `openelis-global/{resolve-issue,review-pr,resolve-by-criteria}`,
+  `openelis-global/{resolve-issue,review-pr,resolve-by-criteria,validate-issues}`,
   `openelis-docker/prepare-for-next-release` (its `SKILL.md`,
   `references/*.md` and `scripts/` are all fair game; every run of it ends
   with this retro), `shared/session-retro`. Edit them there, never through
