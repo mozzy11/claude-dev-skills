@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-17 retro queue: 11f7169b, 67d58bb3, 00efcabc, c3bb3931, af29c24c dropped
+- All five are headless review-pr self-reviews (#5543 rounds 1 and 2, #5550 rounds 1 to 3) with no user corrections; both PRs merged on their final round. Errors were stale snapshot refs, locator timeouts and two one-browser-call hook denials, all covered by review-pr §0 and hub_walks. No skill change.
+- Kept: #5543 round 1 found the Prepare Samples Edit regression on a dispatched referral and #5550 round 1 found three required e-signature items; both were fixed before merge. Permission log empty.
+
 ## 2026-12-16 retro of a5df55f1 (review-all-prs run 20261216-054147, reviewed from the 2026-12-15 retro); queue: ed1e6c15, 479be375, 5aca8968, e202e06c, da85c4cb, 87d06cab dropped
 - review-all-prs `scripts/waiting_runs.py`, run first in §7: NEW lists open PRs that are not in the run (opened after the inventory) and WAITING lists PR heads with runs awaiting approval, naming `prs.py approve-runs` under a day old and `kick_ci.py` past it. Evidence: #5540 and #5542 were opened mid-run and only an ad hoc script found them; #5474, #5468 and #5391 had runs waiting a day.
 - review-all-prs §7: over about 150 open PRs, `merge-approved --dry-run` runs in the background. Evidence: the call passed the 10-minute foreground limit after 95 PRs and was moved to the background mid-call.
