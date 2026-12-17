@@ -12,11 +12,17 @@ project scope, issues to add are recorded as project-pending in the ledger;
 Per verdict:
   FIXED -> close completed; OBSOLETE, INVALID -> close not_planned;
   DUPLICATE -> close duplicate; each with its close_comment.
-  VALID -> a contributor's new feature without core approval stays open, off
-  the project, untouched. Anything else goes on the project with the To Do
-  status (an existing status is kept), gets the simple label when simple and
-  nobody is on it (no assignee, no open PR), and its valid_comment if any.
+  VALID bug, improvement, chore, test or docs with high or medium confidence
+  -> on the project with the To Do status (an existing status is kept), the
+  simple label when simple and nobody is on it (no assignee, no open PR), and
+  its valid_comment if any.
+  VALID feature (anyone's) -> stays open, off the project, untouched.
+  VALID with low confidence, or kind epic (unclassified) -> held: open, off
+  the project, reported.
   UNSURE -> nothing; reported.
+
+Re-running on a run is safe: an issue already applied in that run is skipped,
+and one this skill put on the project that no longer qualifies is taken off.
 """
 import datetime
 import glob
@@ -31,6 +37,7 @@ REPO = CFG["repo"]
 P = CFG["project"]
 LEDGER = os.path.join(CFG["state_home"], "ledger.json")
 CLOSE = {"FIXED": "completed", "OBSOLETE": "not_planned", "INVALID": "not_planned", "DUPLICATE": "duplicate"}
+TODO_KINDS = {"bug", "improvement", "chore", "test", "docs"}
 
 
 def now():
@@ -59,30 +66,44 @@ class Project:
         d = gql("""query($o:String!,$n:Int!){organization(login:$o){projectV2(number:$n){id title
             field(name:"%s"){... on ProjectV2SingleSelectField{id options{id name}}}}}}""" % P["status_field"],
                 o=P["owner"], n=P["number"])["organization"]["projectV2"]
-        opt = [o for o in d["field"]["options"] if o["name"].strip().lower() == P["status"].lower()]
+        key = P["status"].replace(" ", "").lower()
+        opt = [o for o in d["field"]["options"] if o["name"].replace(" ", "").lower() == key]
         if not opt:
             raise RuntimeError("no %s option: %s" % (P["status"], [o["name"] for o in d["field"]["options"]]))
         self.id, self.field, self.todo = d["id"], d["field"]["id"], opt[0]["id"]
 
-    def add(self, number):
+    def item(self, number):
         owner, name = REPO.split("/")
         i = gql("""query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){id state
             projectItems(first:20){nodes{id project{number owner{... on Organization{login}}}
             fieldValueByName(name:"%s"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}""" % P["status_field"],
                 o=owner, r=name, n=number)["repository"]["issue"]
-        if i["state"] != "OPEN":
-            return "skipped: " + i["state"]
-        item = [x for x in i["projectItems"]["nodes"]
+        mine = [x for x in i["projectItems"]["nodes"]
                 if x["project"]["number"] == P["number"] and (x["project"]["owner"] or {}).get("login") == P["owner"]]
-        if item and (item[0].get("fieldValueByName") or {}).get("name"):
-            return "kept status " + item[0]["fieldValueByName"]["name"]
-        item_id = item[0]["id"] if item else gql(
+        return i, (mine[0] if mine else None)
+
+    def add(self, number):
+        """Returns (message, added): added is True when this call put the issue on the project."""
+        i, item = self.item(number)
+        if i["state"] != "OPEN":
+            return "skipped: " + i["state"], False
+        if item and (item.get("fieldValueByName") or {}).get("name"):
+            return "kept status " + item["fieldValueByName"]["name"], False
+        item_id = item["id"] if item else gql(
             "mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}",
             p=self.id, c=i["id"])["addProjectV2ItemById"]["item"]["id"]
         gql("""mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,
             itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){projectV2Item{id}}}""",
             p=self.id, i=item_id, f=self.field, o=self.todo)
-        return P["status"] + (" (added)" if not item else "")
+        return P["status"] + (" (added)" if not item else ""), not item
+
+    def remove(self, number):
+        _, item = self.item(number)
+        if not item:
+            return "not on the project"
+        gql("mutation($p:ID!,$i:ID!){deleteProjectV2Item(input:{projectId:$p,itemId:$i}){deletedItemId}}",
+            p=self.id, i=item["id"])
+        return "removed from the project"
 
 
 def project_or_none():
@@ -117,8 +138,11 @@ def plan(v, issue):
         return "close", CLOSE[verdict]
     if verdict != "VALID":
         return "unsure", None
-    if not issue["core_author"] and v.get("kind") == "feature" and not v.get("core_approved"):
-        return "feature-noncore", None
+    kind = v.get("kind")
+    if kind == "feature":
+        return "feature", None
+    if kind not in TODO_KINDS or v.get("confidence") == "low":
+        return "held", None
     busy = issue["assignees"] or any(r.get("pr") and r["state"] == "OPEN" for r in issue["cross_refs"])
     label = bool(v.get("simple")) and not busy and CFG["simple_label"] not in issue["labels"]
     return "project", label
@@ -140,15 +164,18 @@ def main():
         if proj is None:
             return
         for n in pend:
-            res = "would add" if dry else proj.add(n)
-            print(f"#{n} {res}")
-            if not dry:
-                ledger[str(n)].update(action="project", at=now())
-                save()
+            if dry:
+                print(f"#{n} would add")
+                continue
+            res, added = proj.add(n)
+            print(f"#{n} {res}", flush=True)
+            ledger[str(n)].update(action="project", added=added, at=now())
+            save()
         print(f"{len(pend)} pending issues processed")
         return
 
     d = argv[0]
+    run_id = os.path.basename(d.rstrip("/"))
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     hold = {int(x) for x in argv[argv.index("--hold") + 1].split(",") if x} if "--hold" in argv else set()
     issues = {i["number"]: i for i in json.load(open(os.path.join(d, "issues.json")))}
@@ -166,22 +193,43 @@ def main():
                 print(f"#{n} refused: em dash in a comment")
                 continue
             action, extra = plan(v, issues[n])
-            entry = {"verdict": v["verdict"], "kind": v.get("kind"), "run": os.path.basename(d.rstrip("/"))}
+            past = ledger.get(str(n)) or {}
+            done = past.get("run") == run_id and (
+                past.get("action") == action
+                or (action == "project" and past.get("action") == "project-pending")
+                or (action == "close" and past.get("action", "").startswith("closed-")))
+            undo = past.get("action") == "project" and past.get("added") and action != "project"
+            if done:
+                continue
             if dry:
-                print(f"#{n} [{batch}] {v['verdict']} -> {action}{' ' + str(extra) if extra else ''}")
+                print(f"#{n} [{batch}] {v['verdict']} {v.get('kind')} -> {action}"
+                      f"{' label' if extra is True else ''}{' (take off the project)' if undo else ''}")
                 tally[action] = tally.get(action, 0) + 1
+                continue
+            if undo:
+                if proj is None:
+                    print(f"#{n} needs taking off the project: no project scope")
+                    continue
+                res = proj.remove(n)
+                past.update(action=action, verdict=v["verdict"], kind=v.get("kind"), added=False, at=now(), run=run_id)
+                ledger[str(n)] = past
+                save()
+                tally[action] = tally.get(action, 0) + 1
+                print(f"#{n} [{batch}] {v.get('kind')}: {res} ({action})")
                 continue
             if state(n) != "OPEN":
                 print(f"#{n} skipped: not open")
                 continue
+            entry = {"verdict": v["verdict"], "kind": v.get("kind"), "run": run_id}
             if action == "close":
                 res = close(n, extra, v["close_comment"])
                 entry["action"] = "closed-" + extra
             elif action == "project":
                 res = []
                 if proj:
-                    res.append(proj.add(n))
-                    entry["action"] = "project"
+                    msg, added = proj.add(n)
+                    res.append(msg)
+                    entry.update(action="project", added=added)
                 else:
                     res.append("project pending")
                     entry["action"] = "project-pending"
@@ -198,7 +246,7 @@ def main():
             ledger[str(n)] = entry
             save()
             tally[entry["action"]] = tally.get(entry["action"], 0) + 1
-            print(f"#{n} [{batch}] {v['verdict']}: {res}")
+            print(f"#{n} [{batch}] {v['verdict']}: {res}", flush=True)
     print("summary:", tally)
 
 

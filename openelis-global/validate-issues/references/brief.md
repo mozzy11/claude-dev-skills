@@ -77,10 +77,9 @@ a JSON array with one object per issue, in the batch order:
  "duplicate_of": 1200,            // only for DUPLICATE
  "remaining": "what is still to do", // VALID partial / epic, optional
  "close_comment": "...",          // only for FIXED, DUPLICATE, OBSOLETE, INVALID
- "kind": "bug|improvement|feature|chore|test|docs|epic",
+ "kind": "bug|improvement|feature|chore|test|docs",
  "simple": true,                  // VALID/UNSURE only: good first issue candidate
- "valid_comment": "...",          // VALID only, optional, see below
- "core_approved": false           // contributor feature only, see below
+ "valid_comment": "..."           // VALID only, optional, see below
 }
 ```
 
@@ -88,8 +87,8 @@ kind: `bug` = something that exists behaves wrongly; `improvement` = makes an
 existing function better (UX, performance, validation, refactor of existing
 code, i18n of an existing screen); `feature` = adds a capability, page,
 endpoint, integration or workflow that does not exist yet; `chore` = CI,
-build, tooling, dependencies; `test` = tests only; `docs`; `epic` = a parent
-or tracking issue.
+build, tooling, dependencies; `test` = tests only; `docs`. A parent or
+tracking issue takes the kind of what it delivers (feature or improvement).
 
 simple: true only when a newcomer could fix it in one small PR without
 domain knowledge: one or two files, the fix is clear from the issue, no schema
@@ -112,12 +111,9 @@ When done, reply with only: the counts per verdict and the numbers of the
 issues you propose to close. Keep the reply under 15 lines; the details are in
 the file.
 
-core_approved: only for a VALID `feature` whose author is not core
-(`core_author: false`). True when a core team member approved it: assigned it
-to someone, applied an approval label, or commented to go ahead
-(`core_signals` lists these, with comment links; read a comment before
-counting it: "please use the template" is not approval). A contributor's
-feature without core approval stays open but off the project; that is the
-user's rule, so do not soften it by calling a feature an improvement. A
-feature adds a capability (screen, page, field, button, report, workflow,
-setting, endpoint); an improvement makes something that exists work better.
+A feature never goes on the project, whoever opened it (user, 2026-12-17:
+"ensure the issues marked as TO DO are valid, ie valid bugs, valid
+improvements, no new feature"). A feature adds a capability (screen, page,
+field, button, report, workflow, setting, endpoint, integration); an
+improvement makes something that exists work better. Do not call a feature
+an improvement to soften the rule, and do not call an improvement a feature.
