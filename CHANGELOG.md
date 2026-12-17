@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-17 resolve-by-criteria: worklist ordered by Jira priority (session a4efc26c)
+- §2 orders the worklist by Jira priority (Highest, High, Medium, Low, Lowest; oldest first within a level). Parked or nearly finished commits do not jump ahead, new assignments are slotted in at their level, and only the user's own words override the order. §3a re-sorts after every JQL re-run. Evidence: the user, mid-run, asked "Order the list based on their level of priority ie Highest priority comes first". The worklist had been kept in found order, with parked work (OGC-1786, OGC-1787, both Low) ahead of High issues.
+
 ## 2026-12-17 retro queue: 11f7169b, 67d58bb3, 00efcabc, c3bb3931, af29c24c dropped
 - All five are headless review-pr self-reviews (#5543 rounds 1 and 2, #5550 rounds 1 to 3) with no user corrections; both PRs merged on their final round. Errors were stale snapshot refs, locator timeouts and two one-browser-call hook denials, all covered by review-pr §0 and hub_walks. No skill change.
 - Kept: #5543 round 1 found the Prepare Samples Edit regression on a dispatched referral and #5550 round 1 found three required e-signature items; both were fixed before merge. Permission log empty.

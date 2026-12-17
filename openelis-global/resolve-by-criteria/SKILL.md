@@ -266,6 +266,17 @@ Ineligible issues are logged as `skipped: <reason>` with the exact reason,
 they are **not** commented on in Jira, and the final report lists them so
 the user can run `resolve issue <key>` explicitly.
 
+**Order the worklist by Jira priority (user instruction 2026-12-17: "Order
+the list based on their level of priority ie Highest priority comes first").**
+Highest, then High, Medium, Low, Lowest; within one level, the oldest first.
+The order is the priority order, not the order the keys were found: a parked
+or nearly finished commit does not jump ahead of a higher-priority issue, and
+a newly assigned issue is slotted in at its priority level, not appended.
+Only the user's own words override it ("after the current issue, do X, Y, Z
+first"); record that override at the top of the order with the date, and
+order everything after it by priority again. The issue already in flight (an
+open PR) is finished first.
+
 Print the worklist to the transcript as a short table (key, type, priority,
 verdict) **before** touching any code. This is the only place where the
 plan is shown; the rest of the run is execution.
@@ -280,7 +291,8 @@ For each eligible issue, in order:
   asks for, and before picking the next issue, rerun the criteria JQL plus
   `assignee = currentUser() AND statusCategory != Done` (minus the user's
   exclusions). Add each new key to the run log's worklist with its verdict,
-  and name the additions in the status (2026-12-07: "please refrect all the
+  re-sort the list by priority (§2), and name the additions and the new
+  order in the status (2026-12-07: "please refrect all the
   newly assigned to me"; 2026-12-14: "also include all the new issues
   assigned to me in your to do list").
 - `getJiraIssue` again. Skip (log `skipped: state changed`) if the status,
