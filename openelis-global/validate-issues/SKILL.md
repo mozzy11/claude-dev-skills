@@ -30,11 +30,13 @@ The user's rules (2026-12-17):
 - State: `claude-work/validate-issues/` holds `ledger.json` (one entry per
   decided issue: verdict, kind, action, time, run) and one folder per run.
 - The project step needs the `project` scope on the gh token. Check with
-  `gh auth status`. Without it, say so at once at the top of the next
-  message, with the fix `gh auth refresh -h github.com -s project`, and keep
-  going: apply.py records the adds as `project-pending`, and
-  `apply.py --project-pending` adds them when the scope is there (memory
-  `report-blocked-steps-immediately`).
+  `gh auth status`. Without it, get it yourself (user, 2026-12-17: "please
+  why dont you run the commands yourself"): run `gh auth refresh -h
+  github.com -s project` in the background, read the one-time code from its
+  output, `open https://github.com/login/device`, and give the user only the
+  code. Keep validating meanwhile; apply.py records adds as
+  `project-pending`, and `apply.py --project-pending` adds them once the
+  refresh exits.
 - `git -C <checkout> fetch -q upstream develop` and note the head sha. The
   checkout's working tree may hold the user's work: read develop only through
   `git show/grep/log upstream/develop`, never stash or switch.
@@ -100,6 +102,9 @@ then the same without `--dry-run`. Per issue:
 Apply a batch as soon as it is reviewed; do not wait for the whole run.
 
 ## 5. Report
+
+First run `scripts/todo_audit.py`: every Todo item must be an open, validated
+bug or improvement; it must print 0 flagged before you report.
 
 Lead with any blocked step. Then, in a few lines: issues checked (core,
 contributor), closed by reason with numbers, added to the project, labelled

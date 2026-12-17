@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-17 validate-issues: first run done, three fixes (session 71266524)
+- §0: the skill refreshes the gh project scope itself (background `gh auth refresh`, opens the device page, hands the user only the code). Evidence: user, "please why dont you run the commands yourself", after being asked to run it; memory feedback_run_auth_commands_myself.
+- scripts/todo_audit.py, run before the report: lists every Todo item with its ledger verdict and kind and flags any that is not an open, validated bug or improvement. Evidence: the first audit found #3328 (a feature) and three migration epics with stale kinds on Todo.
+- brief: a DUPLICATE must point to an issue that is still open. Evidence: C2 proposed #2795 -> #1890 and #2961 -> #2743, both closed as duplicates minutes earlier; repointed to #1975 and #2633 by hand.
+- Run 20261217-triage: 265 open issues, 87 closed with evidence, 125 on Todo, 23 features and 4 held off the project, 14 unsure, #3250 and #3252 left for the user.
+
 ## 2026-12-17 validate-issues: no feature on Todo (session 71266524, user request)
 - A feature never goes on the project, a core team member's included; only validated bugs and improvements (tests, CI chores and docs count) get Todo. A low-confidence VALID or an unclassified epic is held. Evidence: user, 2026-12-17, "please ensure the issues marked as TO DO are valid, ie valid bugs, valid improvements, no new feature"; 15 core features and 3 placeholders had been put on Todo from kinds guessed from titles and were taken off.
 - apply.py: re-running a run skips what was applied and takes off the project an issue the skill added that no longer qualifies (never one someone else put there); the project status option is matched without spaces ("Todo"); the ledger records whether the skill added each item. brief.md drops core_approved and the epic kind.

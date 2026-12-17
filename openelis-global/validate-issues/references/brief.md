@@ -35,8 +35,10 @@ the issue stays open.
   the code at file:line that shows the fix. A merged PR that only mentions
   the issue is not enough: confirm it does what the issue asks. For an epic or
   tracking issue, FIXED only when every deliverable it lists has landed.
-- `DUPLICATE`: another issue (open or closed) covers the same thing. Name it.
-  Keep the older or better-specified one open; the duplicate is closed.
+- `DUPLICATE`: another issue covers the same thing. Name it; it must still be
+  open (`gh issue view <n> --json state`), and if it was itself closed as a
+  duplicate, point to the issue it was closed in favour of. Keep the older or
+  better-specified one open; the duplicate is closed.
 - `OBSOLETE`: the page, component, class or flow it is about no longer exists
   or was replaced so the report no longer applies (evidence: the commit or PR
   that removed or replaced it, and where the new code lives).
