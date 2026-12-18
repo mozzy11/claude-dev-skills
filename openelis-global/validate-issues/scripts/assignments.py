@@ -20,7 +20,9 @@ status in config assignment.statuses (Todo, In Progress), writes
             back to Todo when none of its assignees stays active.
 Review every request text before apply: in assignments.json set "assign" to
 null (not a request) or to another requester's login, and "keep": true to skip
-an unassignment.
+an unassignment. apply remembers every eligible request it did not assign
+(<state_home>/assignments-declined.json, with the "decision" text when set),
+and later scans mark it declined instead of proposing it again.
 
 apply re-reads each issue's assignees and acts only when they still match the
 scan. Unassigning posts one comment (naming the new assignee when there is
@@ -38,6 +40,7 @@ from apply import CFG, P, REPO, Project, gql, now, run
 A = CFG["assignment"]
 STATUSES = {s.replace(" ", "").lower(): s for s in A["statuses"]}
 LOG = os.path.join(CFG["state_home"], "assignments-log.jsonl")
+DECLINED = os.path.join(CFG["state_home"], "assignments-declined.json")
 OWNER, NAME = REPO.split("/")
 ACTOR = "... on Actor{login}"
 PR = "number state createdAt mergedAt url author{login} commits(last:1){nodes{commit{committedDate}}}"
@@ -148,7 +151,22 @@ def activity(issue, who):
     return last[0], last[1], assigned
 
 
+def declined():
+    return json.load(open(DECLINED)) if os.path.exists(DECLINED) else {}
+
+
+def record_declines(e):
+    """Remember every eligible request the review did not assign, so later scans do not propose it again."""
+    d = declined()
+    for r in e["requests"]:
+        if r["eligible"] and r["login"] != e.get("assign") and r["url"] not in d:
+            d[r["url"]] = {"number": e["number"], "login": r["login"], "at": now(),
+                           "reason": e.get("decision") or "not assigned on review"}
+    json.dump(d, open(DECLINED, "w"), indent=1, sort_keys=True)
+
+
 def requests(issue, assignees, cutoff):
+    no = declined()
     found = []
     if asks(issue["body"]) and login(issue["author"]):
         found.append({"login": login(issue["author"]), "at": issue["createdAt"], "url": issue["url"],
@@ -170,6 +188,8 @@ def requests(issue, assignees, cutoff):
             why.append("older than %d days" % A["stale_days"])
         if unassigned.get(r["login"], "") > r["at"]:
             why.append("unassigned since")
+        if r["url"] in no:
+            why.append("declined %s: %s" % (no[r["url"]]["at"][:10], no[r["url"]]["reason"]))
         r["eligible"], r["why"] = not why, ", ".join(why)
         r["text"] = re.sub(r"\s+", " ", r["text"]).strip()[:400]
         if r["eligible"]:
@@ -278,7 +298,11 @@ def apply(d, dry, only):
         n = e["number"]
         gone = [] if e.get("keep") else e["unassign"]
         new = e.get("assign")
-        if (only and n not in only) or e.get("applied") or not (gone or new):
+        if (only and n not in only) or e.get("applied"):
+            continue
+        if not (gone or new):
+            if not dry:
+                record_declines(e)
             continue
         moved = e["move_to_todo"] and not e.get("keep")
         if dry:
@@ -315,6 +339,8 @@ def apply(d, dry, only):
             c = run(["gh", "issue", "comment", str(n), "-R", REPO, "--body", comment_text(gone, new, moved, me)])
             done.append("commented" if c.returncode == 0 else "comment failed: " + c.stderr.strip())
         e["applied"] = now()
+        e["assign"] = new
+        record_declines(e)
         json.dump(res, open(path, "w"), indent=1)
         with open(LOG, "a") as f:
             f.write(json.dumps({"number": n, "unassigned": gone, "assigned": new, "moved": moved,

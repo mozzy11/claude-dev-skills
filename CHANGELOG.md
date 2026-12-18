@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-18 validate-issues: declined requests are remembered (session 71266524)
+- assignments.py: apply records every eligible request the review did not assign in claude-work/validate-issues/assignments-declined.json (with its "decision" reason), and scan marks it declined instead of proposing it again. Evidence: the 2026-12-18 rescan re-proposed #3602, #5056, #5065 and #5523, all declined on review the day before; seeded with the 10 declines from 20261217-assignments.
+- Run 20261218-assignments: 124 Todo issues, no new stale assignee, Junaidarmaan assigned #3536 and Swati89923 #5343 on request.
+
 ## 2026-12-18 retro: four headless review-pr sessions and a Talk reply, no skill change (sessions ecb4d80f, 2355855c, cb4cb3f1, 4918e7fd, 72e4ba3e)
 - No user corrections. The headless reviews (#5563 twice, distro-png #18, #5579) were not corrected afterwards. Their repeated "One browser call per tool block" hook blocks are already a review-pr §0 rule that the hook enforces. The webapp start waits on distro-png #18 hit the 120 s timeout and continued in the background, which happened in one session only.
 - Permission log: empty.

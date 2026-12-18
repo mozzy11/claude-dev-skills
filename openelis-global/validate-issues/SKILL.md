@@ -141,7 +141,10 @@ names the new assignee, or invites anyone to take the issue ("please feel
 free to assign it to yourself, or comment here and we will assign it to
 you"). It moves an In Progress issue left with no active assignee to Todo. A
 plain assignment gets no comment. Every action goes in
-`claude-work/validate-issues/assignments-log.jsonl`.
+`claude-work/validate-issues/assignments-log.jsonl`. Put the reason for a
+declined request in `"decision"`: apply records it in
+`assignments-declined.json`, and later scans show it as declined instead of
+proposing it again.
 
 ## 5. Report
 
