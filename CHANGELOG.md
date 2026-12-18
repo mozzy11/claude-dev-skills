@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-18 retro: four headless review-pr sessions and a Talk reply, no skill change (sessions ecb4d80f, 2355855c, cb4cb3f1, 4918e7fd, 72e4ba3e)
+- No user corrections. The headless reviews (#5563 twice, distro-png #18, #5579) were not corrected afterwards. Their repeated "One browser call per tool block" hook blocks are already a review-pr §0 rule that the hook enforces. The webapp start waits on distro-png #18 hit the 120 s timeout and continued in the background, which happened in one session only.
+- Permission log: empty.
+
 ## 2026-12-17 review-all-prs, review-pr: run 20261217-074413 lessons (session a5df55f1)
 - review-all-prs §6: read the CI queue before the first wait too; over about 150 queued, skip the wait and close the run once every key is kicked. Evidence: one 2-hour wait from 171 queued, none of 92 approved PRs turned green, the queue grew to 320.
 - review-all-prs §4: two open PRs fixing the same issue get one approval (the issue author's, else the first), the other a `--remaining` note; `decide` cannot see the pair. Evidence: #5468 came up as "approve" while #5465 (same files, issue #5464) was already approved.
