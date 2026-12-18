@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-18 retro queue empty at the a4efc26c resume (already processed); memory only
+
+- feedback-be-direct: name PR relations exactly ("independent" or "X must merge first because ..."). Evidence: the user asked "what do you mean my changes buit on it ... do you need to merge it first" after "builds on #5538".
+
 ## 2026-12-18 validate-issues: declined requests are remembered (session 71266524)
 - assignments.py: apply records every eligible request the review did not assign in claude-work/validate-issues/assignments-declined.json (with its "decision" reason), and scan marks it declined instead of proposing it again. Evidence: the 2026-12-18 rescan re-proposed #3602, #5056, #5065 and #5523, all declined on review the day before; seeded with the 10 declines from 20261217-assignments.
 - Run 20261218-assignments: 124 Todo issues, no new stale assignee, Junaidarmaan assigned #3536 and Swati89923 #5343 on request.
