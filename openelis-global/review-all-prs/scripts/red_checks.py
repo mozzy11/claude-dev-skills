@@ -25,7 +25,8 @@ INFRA = re.compile(
     r"Could not transfer artifact|Could not resolve dependencies|Failed to retrieve plugin descriptor|"
     r"Connection reset|timed out|503 Service|502 Bad Gateway|ETIMEDOUT|ECONNRESET|"
     r"runner has received a shutdown|lost communication|No space left on device|rate limit|"
-    r"Unable to download|TLS handshake",
+    r"Unable to download|TLS handshake|failed to set up container networking|"
+    r"programming external connectivity|port is already allocated",
     re.I,
 )
 SIGNAL = re.compile(r"\[ERROR\]|##\[error\]|FAIL|Tests run:.*Failures: [1-9]|AssertionError|expected", re.I)

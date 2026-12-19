@@ -397,7 +397,10 @@ inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`).
   - Backend suites run in an **isolated copy** built with `git archive <sha>`
     (IDE rebuilds corrupt in-repo `target/`) through
     `claude-work/bin/iso-suite.sh <repo> <sha> <copy> <log> [-Dtest=...]`, never a
-    `cd <copy> && mvn` chain (2026-10-15: that chain prompted again); run the **full** backend suite
+    `cd <copy> && mvn` chain (2026-10-15: that chain prompted again). It
+    clears the copy itself before and after a run: never `rm -rf` an iso dir
+    by hand (2026-12-18: an `rm -rf iso/be-1766r2 && sed` chain prompted and
+    deleted the shell's cwd). Run the **full** backend suite
     on the exact head before the first push of a PR — order-dependent
     failures are real here. A suite-only failure usually means a sibling
     fixture replaced a table the test reads (system_role, site_information,
@@ -705,7 +708,10 @@ each of which has bitten:
    `browser_click`, read the toast through a recorder armed before the click
    and the stored row in the next call (2026-11-09: a Site Information save
    awaited in one script hung the MCP for the full 30 minutes; memory
-   `project_playwright_second_context_hang`). **Changed text goes under a new
+   `project_playwright_second_context_hang`). Inside that tool `URL`,
+   `require` and `setTimeout` are undefined: hold a route with
+   `await page.waitForTimeout(n)` (2026-12-18, OGC-1766: a `setTimeout` in a
+   `page.route` handler threw; review-pr already carries this rule). **Changed text goes under a new
    en.json key**: the regional bundles (`en_US`, `en_GB`) overlay changed keys
    until Transifex syncs, so the walk shows the old text (same day, the
    Validation part-validated toast; memory `project_i18n_regional_override`).

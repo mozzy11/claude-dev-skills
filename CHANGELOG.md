@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-19 retro of a4efc26c (OGC-1793 #5579 r3, OGC-1766 #5594, reviewed from the 12-18 retro to its end), five headless review-pr sessions (df6c9bb6, 043e6455 distro-png #18 r2/r3; 598f66ec, 28d29477 #5579 r2/r3; 0e37fea8 #5594 r1); a5df55f1 and 71266524 tails dropped (no new work)
+- resolve-issue walk: `URL`, `require` and `setTimeout` are undefined inside `browser_run_code_unsafe`; hold a route with `page.waitForTimeout`. Evidence: a4efc26c's OGC-1766 race walk threw "setTimeout is not defined" in a `page.route` handler; review-pr had the rule since #5109, resolve-issue did not.
+- resolve-issue backend suites: iso-suite.sh clears its copy itself; never `rm -rf` an iso dir by hand. Evidence: the one permission-log entry (a4efc26c, 2026-12-18T22:32, `rm -rf iso/be-1766r2 && sed ...`), which also deleted the shell's cwd. Log cleared.
+- red_checks.py: the runner port-bind fault ("failed to set up container networking ... programming external connectivity") is INFRA; memory hub_ci. Evidence: #5594's E2E core 1/4 died before any test, twice in one run.
+- No user corrections. The headless reviews were not corrected afterwards; 28d29477's one `URL is not defined` is already a review-pr rule. a4efc26c ended on an API ENOTFOUND outage after "please continue, also include new issues assigned to me", which no skill can act on.
+
 ## 2026-12-18 retro queue empty at the a4efc26c resume (already processed); memory only
 
 - feedback-be-direct: name PR relations exactly ("independent" or "X must merge first because ..."). Evidence: the user asked "what do you mean my changes buit on it ... do you need to merge it first" after "builds on #5538".
