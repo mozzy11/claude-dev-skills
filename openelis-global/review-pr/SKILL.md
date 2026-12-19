@@ -326,6 +326,15 @@ Run these before reading logic:
 - **Schema/constraint interplay**: new writes against columns with unique
   indexes or NOT NULL constraints; entity graphs with versioned
   (`optimistic-lock`) mappings fed from caches.
+- **New or widened endpoints**: for each mapping the diff adds or opens
+  up, read its guard (method and class `@PreAuthorize`; memory
+  `project_method_preauthorize_no_widen`) and what it does with the ids it
+  takes, then call it live as a signed-in user without the screen's role and
+  with an id that does not exist: expect 403 and 400, never 200. A write
+  that only needs `isAuthenticated()` is a finding (2026-12-18, #5594:
+  `sign-results` wrote RESULT signatures for any analysis id from any
+  certified user; an outside reviewer found it after the independent review
+  approved).
 - **Spring wiring**: new service→service edges can close construction cycles
   that only detonate under a different bean-creation order (fix: `@Lazy` on
   the new edge, verified by the full suite, not a single test).
@@ -568,6 +577,13 @@ Run these before reading logic:
     has no handler for the new status (#5094, 2026-11-16: the second
     click overwrote the other tab's text, and the Modify page of eight
     menus showed "Server error"; both Required).
+    For a client loop that saves rows one after another (Save all, a batch
+    release), hold an earlier row's save with `page.route`, edit every field
+    of a queued row (value, note, referral, any draft), release, and read
+    each request body: a save function captured when the loop started reads
+    the drafts of that render (#5594, 2026-12-18: the queued row went out
+    with its new value and its old note, and success wiped the new note; an
+    outside reviewer found it after the independent review approved).
     For a new refusal on an existing endpoint (a hold, a gate answering
     409 or 403), trigger it from the screen, not only the API, and read
     the message shown: the client already branches on that status (the

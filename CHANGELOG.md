@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-19 retro addendum: #5594 was out-reviewed after its independent review approved (session 0e37fea8)
+- Correction to the b90b6c1 entry below: one headless review was outdone afterwards. 0e37fea8 approved #5594 (OGC-1766) round 1; avanishkasar then found that `sign-results` needed only `isAuthenticated()` and took any analysis id, that a queued Save all row went out with its new value and old note, that paging dropped edits (the review had reported search only) and that signatures stayed for rows that never saved (the review had called it no worse than the row's own Save). All were fixed in 35335dbe78 before merge.
+- review-pr §2 "New or widened endpoints": read each new mapping's guard and id handling, then call it live as a user without the screen's role and with an unknown id (expect 403 and 400). review-pr §3: for a client loop that saves rows one after another, hold an earlier save, edit every field of a queued row and read each request body. resolve-issue live-test rules gain both checks for the author.
+- Memory: project_local_tooling_gaps no longer says jq is missing (Homebrew jq 1.8.2 since 2026-09-16; the 2026-12-18 reviews ran it); project_method_preauthorize_no_widen gains the #5594 no-role case.
+- Queue: a4efc26c's line is put back for its own retro (the session is still running past the b90b6c1 retro).
+
 ## 2026-12-19 retro of a4efc26c (OGC-1793 #5579 r3, OGC-1766 #5594, reviewed from the 12-18 retro to its end), five headless review-pr sessions (df6c9bb6, 043e6455 distro-png #18 r2/r3; 598f66ec, 28d29477 #5579 r2/r3; 0e37fea8 #5594 r1); a5df55f1 and 71266524 tails dropped (no new work)
 - resolve-issue walk: `URL`, `require` and `setTimeout` are undefined inside `browser_run_code_unsafe`; hold a route with `page.waitForTimeout`. Evidence: a4efc26c's OGC-1766 race walk threw "setTimeout is not defined" in a `page.route` handler; review-pr had the rule since #5109, resolve-issue did not.
 - resolve-issue backend suites: iso-suite.sh clears its copy itself; never `rm -rf` an iso dir by hand. Evidence: the one permission-log entry (a4efc26c, 2026-12-18T22:32, `rm -rf iso/be-1766r2 && sed ...`), which also deleted the shell's cwd. Log cleared.

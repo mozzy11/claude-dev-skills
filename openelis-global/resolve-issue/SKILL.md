@@ -547,6 +547,16 @@ each of which has bitten:
   Reject, Ignore) and save the record again (2026-11-16, #5097: the API probe
   saw the right 409, the worklist showed "updated by another user", and a
   retested held result could never be saved).
+- **A new or widened endpoint is called as the wrong caller.** Guard it with
+  the screen's role (never `isAuthenticated()` alone for a write), refuse
+  ids that do not exist or are not the caller's, and prove both with a
+  security slice test plus an inversion and live as a user without the role.
+  A client loop that saves rows one after another reads each row's drafts
+  when its save is sent, not when the loop started: edit a queued row's
+  value and note while an earlier save is held and read the request bodies
+  (2026-12-18, #5594: an outside reviewer found both after the independent
+  review approved; `sign-results` signed any analysis id for any certified
+  user, and a queued row went out with its old note).
 - **A change to which stored value wins drives every writer and every
   reset.** When the diff changes precedence (an origin flag, a fallback
   chain, a cache), grep every writer of that storage and save through each
