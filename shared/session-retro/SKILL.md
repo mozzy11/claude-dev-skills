@@ -47,6 +47,14 @@ an improvement makes the work better or faster, never sloppier.
 
 ## 1. Pick the sessions
 
+- One retro at a time. First `mkdir /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/retro.lock`
+  and write your session id and start time in `retro.lock/owner`. If the
+  folder exists and is under 2 hours old, or the skills repo has uncommitted
+  changes, another retro is running: leave the queue to it, say so in one
+  line, and go on with the user's request. An older lock is stale: take it
+  over. Remove the folder after the push (2026-12-19: this session's
+  SessionStart retro began a minute after a4efc26c's retro subagent, with its
+  resolve-issue edit still uncommitted; a `git add -A` would have swept it in).
 - Started from the SessionStart reminder or "retro": every line of the queue.
 - Called as the last step of another skill: the current session
   (`~/.claude/projects/<project>/<session-id>.jsonl`, newest file) plus the
@@ -121,7 +129,8 @@ skill. Two sessions showing the same friction is stronger than one.
   them there.
 - Append to `CHANGELOG.md`: date, session id(s), each change in one line with
   its evidence.
-- Remove the processed lines from the queue.
+- Remove the processed lines from the queue; remove the `retro.lock` folder
+  after the push.
 - Never add AI attribution, never use em dashes, never ask for confirmation.
 
 ## 5. Report
