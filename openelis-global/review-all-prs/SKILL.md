@@ -310,11 +310,20 @@ reason, and the final message names that count.
    checkout lacks empties the file (2026-12-08, #5439). When a batch
    subset fails in classes no PR touches, run the class alone; green alone
    means a new plain test in the batch pollutes the fork (memory
-   `project_mock_springcontext_freezes_statics`). A `ReferenceError`
+   `project_mock_springcontext_freezes_statics`). Before approving the
+   batch, run its PRs' new tests once with develop's main sources laid
+   over the copy (tests kept): each must fail there. One that still
+   passes does not reproduce its bug; on a small PR strengthen it
+   yourself (2026-12-20: #5570's inactive-rule test passed on develop
+   because its fixture rule had no action). Where a PR test calls a
+   method the PR adds, revert only the behaviour line so it compiles
+   (#5607). Worked example: `claude-work/review-all-prs/runs/20261219-205050/tools/invert-b2.sh`
+   (backup, overlay, one `mvn -o test`, restore, compare with the batch
+   ref). A `ReferenceError`
    can come from another PR in the batch (#4737 deleted the then-unused
    `handleResolveAlert` that #4008 starts calling; git merged both
    cleanly): diff the other batch PRs on that file, walk with the binding
-   restored in the copy, and note the order on both reviews. A PR that
+   restored in the copy, and note the order on both reviews.
    For a PR that only removes bindings (unused imports and variables,
    the #3459 series), lint the PR's changed files on a merge with today's
    develop with `--rule '{"no-undef":"error"}'` and run their tests:

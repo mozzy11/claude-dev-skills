@@ -26,7 +26,7 @@ INFRA = re.compile(
     r"Connection reset|timed out|503 Service|502 Bad Gateway|ETIMEDOUT|ECONNRESET|"
     r"runner has received a shutdown|lost communication|No space left on device|rate limit|"
     r"Unable to download|TLS handshake|failed to set up container networking|"
-    r"programming external connectivity|port is already allocated",
+    r"programming external connectivity|port is already allocated|image publish failed: cancelled",
     re.I,
 )
 SIGNAL = re.compile(r"\[ERROR\]|##\[error\]|FAIL|Tests run:.*Failures: [1-9]|AssertionError|expected", re.I)
@@ -41,6 +41,26 @@ def sh(args):
     return subprocess.run(args, text=True, capture_output=True).stdout
 
 
+def failed_job_of_run(link):
+    """A commit status (the E2E checkpoint) links the whole run: take its first failed job.
+
+    2026-12-20: 30 PRs showed `03 Checkpoint - E2E / build-*-2` red as "no job link"; the
+    run's E2E Gate had failed because the shared fork-image build was cancelled.
+    """
+    m = re.search(r"/actions/runs/(\d+)", link)
+    if not m:
+        return None, None
+    run_id = m.group(1)
+    try:
+        jobs = json.loads(sh(["gh", "run", "view", run_id, "--repo", REPO, "--json", "jobs"]) or "{}").get("jobs", [])
+    except json.JSONDecodeError:
+        return run_id, None
+    for job in jobs:
+        if job.get("conclusion") == "failure":
+            return run_id, str(job.get("databaseId"))
+    return run_id, None
+
+
 def classify(prs):
     for pr in prs:
         checks = json.loads(sh(["gh", "pr", "checks", str(pr), "--repo", REPO, "--json", "name,state,link"]) or "[]")
@@ -49,10 +69,13 @@ def classify(prs):
                 continue
             link = c.get("link") or ""
             m = re.search(r"/runs/(\d+)/job/(\d+)", link)
-            if not m:
-                print(f"{pr}\t{c['name']}\t{c['state']}\tno job link {link}")
-                continue
-            run_id, job_id = m.groups()
+            if m:
+                run_id, job_id = m.groups()
+            else:
+                run_id, job_id = failed_job_of_run(link)
+                if not job_id:
+                    print(f"{pr}\t{c['name']}\t{c['state']}\tno failed job found {link}")
+                    continue
             log = sh(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"])
             notes = sh(["gh", "api", f"repos/{REPO}/check-runs/{job_id}/annotations",
                         "--jq", ".[]|.message"]).strip()
