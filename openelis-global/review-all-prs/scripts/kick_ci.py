@@ -37,7 +37,10 @@ for n in sys.argv[1:]:
         continue
     up = sh(["python3", "-I", PRS, "update-branch", f"{REPO}#{n}"])
     print(f"#{n}: {(up.stdout or up.stderr).strip()[:160]}")
-    moved = "merged the base branch" in (up.stdout or "") or "rebase" in (up.stdout or "")
+    if "conflicts" in (up.stdout or "") + (up.stderr or ""):
+        print(f"#{n}: conflicts with develop (GitHub had not computed it yet), no CI kick")
+        continue
+    moved ="merged the base branch" in (up.stdout or "") or "rebase" in (up.stdout or "")
     end = time.time() + 300
     runs, h = [], before["headRefOid"]
     while time.time() < end:

@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-12-21 retro of f5264787 (review-all-prs run 20261221-145205, reviewed through 18:40Z, still running); cc3cef8f (Talk reply, no friction) and 23097142 (headless review-pr round 2 of #5645, not corrected) dropped
+- review-all-prs §2a step 3 and §8, new `scripts/prune_clones.sh <n>...`: once a fix is pushed and recorded, remove each fix clone whose HEAD GitHub's PR head contains (it keeps the rest and says why). Evidence: 16 clones held 6 GB and the disk fell to 2.7 GB just before a WAR build; the script freed it to 8.3 GB with every clone confirmed contained.
+- review-all-prs §2a batch walks: a copy's frontend tests run with `vitest run --root <copy>/frontend`. Evidence: the third session to run vitest from the shared checkout's root (stray `.claude/worktrees` copies failed 6 tests that had nothing to do with #5654); the memory line alone did not stop it.
+- kick_ci.py: an update-branch refused for conflicts ends that PR's kick at once. Evidence: GitHub's `mergeable` was still UNKNOWN for #3930, #5477, #3980 and #4530, so the conflict check passed and each waited out the 300 s run poll. Earlier in the session (621ae62): `head()` retries an empty `gh pr view` reply.
+- Memory: project_dev_compose_redeploy_gotcha gains the light-stack case (health answers 200 before the context deploys; wait for `Server startup in`, md5 the class under `api#OpenELIS-Global`, log in again).
+- No user corrections (the only message was the request). Permission log empty. review-all-prs SKILL.md is 929 lines, over the ~700 target; trimming it is left for a retro with fewer open runs.
+
 ## 2026-12-21 retro of 4c04b6cb (Talk reply, thread 2584)
 - reply-openelis-talk §3: write the full `git -C <path>` per command, or a function, never a `G="git -C ..."` variable. Evidence: the run's first code check (`$G grep ...`) failed three times with "no such file or directory: git -C ..."; the trap is already in the zsh memory (2026-11-03) and recurred because the skill did not name it.
 - No user corrections; the retro of 11 queued sessions in that run went to a background fork. Permission log empty.

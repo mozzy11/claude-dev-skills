@@ -259,7 +259,11 @@ reason, and the final message names that count.
    on green CI. Disk first: with under about 6 GB free, remove stale
    copies (`claude-work/iso/*` of merged tickets) before any copy, WAR
    build or extract, and give a script test a `git archive <sha> <paths>`
-   of only what it reads. A whole-tree extract next to a running
+   of only what it reads. Your own fix clones go first: once a fix is
+   pushed and recorded, `<skill>/scripts/prune_clones.sh <n>...` removes
+   each clone whose HEAD the PR's head on GitHub contains and keeps the
+   rest (2026-12-21: 16 clones held 6 GB and the disk fell to 2.7 GB
+   before a WAR build). A whole-tree extract next to a running
    `iso-suite.sh` and another session's Playwright took the disk from
    4.1 GB to 0, Docker hung and the shared stack had to be restarted
    (2026-11-24, memory `project_docker_vm_readonly_kills_postgres`).
@@ -312,7 +316,11 @@ reason, and the final message names that count.
    means a new plain test in the batch pollutes the fork (memory
    `project_mock_springcontext_freezes_statics`). Before approving the
    batch, run its PRs' new tests once with develop's main sources laid
-   over the copy (tests kept): each must fail there. One that still
+   over the copy (tests kept): each must fail there. A copy's frontend
+   tests run as `npm --prefix <copy>/frontend exec -- vitest run --root
+   <copy>/frontend <files>`; without `--root` vitest searches from the
+   shell's directory and runs the shared checkout's and `.claude/worktrees`
+   copies of those files instead (2026-12-07, 2026-12-20, 2026-12-21). One that still
    passes does not reproduce its bug; on a small PR strengthen it
    yourself (2026-12-20: #5570's inactive-rule test passed on develop
    because its fixture rule had no action). Where a PR test calls a
@@ -874,11 +882,12 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
 ## 8. Teardown and retro
 
 Tear down as review-pr "Docker teardown" says (`session-cleanup.sh`, every
-stack and clone registered, the `checkouts/` clones included). Confirm each
-clone's HEAD is in its PR head (`gh api .../compare/<local>...<head>` when
-update-branch moved it), then let `session-cleanup.sh` delete them; a
-hand-written `rm -rf` of several clones raised a permission prompt
-(2026-12-08). Then run
+stack and clone registered, the `checkouts/` clones included). Run
+`scripts/prune_clones.sh` on the run's clones first: it removes a clone
+only when GitHub's PR head contains its HEAD (update-branch moves included)
+and names the ones it keeps; `session-cleanup.sh` then removes the rest of
+what the session registered. A hand-written `rm -rf` of several clones
+raised a permission prompt (2026-12-08). Then run
 `session-retro` on this session unless the run is headless (`claude -p`).
 Edit skills only in the skills repository and commit and push every change
 to `mozzy11/claude-dev-skills` at once.
