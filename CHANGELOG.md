@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-21 retro of 4c04b6cb (Talk reply, thread 2584)
+- reply-openelis-talk §3: write the full `git -C <path>` per command, or a function, never a `G="git -C ..."` variable. Evidence: the run's first code check (`$G grep ...`) failed three times with "no such file or directory: git -C ..."; the trap is already in the zsh memory (2026-11-03) and recurred because the skill did not name it.
+- No user corrections; the retro of 11 queued sessions in that run went to a background fork. Permission log empty.
+
 ## 2026-12-21 retro of a4efc26c (resolve-by-criteria campaign, from the b90b6c1 retro through 2026-12-21T14:18:54Z, still running), 6a5d47f0 tail (validate-issues), headless review-pr sessions 005be306, 154b0cb7 (labonfhir #76, #77), 47d2783d, 7a134db3, b875bfc3, c3fef361 (#5610 r2 to r4), 69fb451e (#5645); 2faa1e0a tail (18 lines, nothing) and bcd7a641 (Talk reply, no errors) dropped
 - validate-issues §4b: before assigning, re-check each issue's decisive evidence on today's upstream/develop; the report names the sha. Evidence: user, after 14 assignments on 2026-12-17 verdicts, "did you validte the issues that the bugs exist or the imrpovement is necesary ??"; the re-check took two calls and all 14 held. New memory feedback_recheck_verdict_before_assigning.
 - resolve-by-criteria §3a: every status carries a Jira line ("Jira re-checked <HH:MMZ>: N open assigned, none new") even when nothing is new. Evidence: a4efc26c ran the JQL at 07:27Z, its 08:42Z status left it out, and the user asked "i hope you have included all new assinged issues to your que", the fourth such question since 2026-12-07. Memory feedback_worklist_priority_order updated.

@@ -63,6 +63,12 @@ git -C /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Glo
 git -C /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2 show upstream/develop:<path>
 ```
 
+Write the full `git -C <path>` in each command. The Bash tool runs zsh, which
+does not word-split, so a shortcut such as `G="git -C $R"; $G grep ...` fails
+with "no such file or directory" (2026-12-21, thread 2584: the first code check
+of the run failed this way); if a shortcut is wanted, use a function,
+`g(){ git -C <path> "$@"; }`.
+
 Read other repositories (openelis-docker, the analyzer bridge) with `gh api` or
 their local clones, under the same rule.
 
