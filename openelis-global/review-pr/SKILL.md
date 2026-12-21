@@ -130,7 +130,11 @@ typed `docker exec ... psql` 147 times and hit 38 column errors such as
   keys or clicks goes in one `browser_run_code_unsafe` call that logs the
   state after each step (2026-12-16: #5542's 12-step keyboard walk in one
   call; the hook denied 12 split calls across five reviewer sessions on
-  2026-12-15 and 16).
+  2026-12-15 and 16). The browser tools are deferred: load them with one
+  `ToolSearch select:mcp__playwright__browser_navigate,...` before the
+  first browser call. Elements go in `target`, `browser_find` takes `text`
+  or `regex` (2026-12-21: the #5610 r4 and #5645 reviews skipped it and
+  their first click, fill and find failed on the argument names).
 - **A person wrote this code, and you are reviewing it, not grading it**
   (user instruction, 2026-09-21). The author is a colleague who has already
   thought about most of what you are about to notice — often a community

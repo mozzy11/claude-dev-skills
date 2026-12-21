@@ -133,6 +133,13 @@ run):
   author the issue, because the work is already under review. GitHub only
   assigns commenters and collaborators: when it refuses the PR author, leave
   the issue unassigned and let the PR close it.
+- Before assigning, re-check each issue's decisive evidence from its ledger
+  verdict (the file:line or behaviour) on today's upstream/develop with one
+  batch of `git grep`. One that no longer holds is closed per §4 instead of
+  assigned. The report names the develop sha the assigned issues were
+  re-checked on (2026-12-20: the user asked "did you validte the issues that
+  the bugs exist or the imrpovement is necesary ??" after 14 assignments
+  made on 2026-12-17 verdicts; the re-check took two calls and all 14 held).
 Set `"assign"` (a login or null) and `"keep": true` in `assignments.json`,
 then run `scripts/assignments.py apply <run-dir> --dry-run` and the same
 without `--dry-run`. apply re-reads the assignees and skips an issue that

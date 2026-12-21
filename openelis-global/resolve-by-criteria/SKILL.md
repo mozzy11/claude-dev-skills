@@ -294,7 +294,12 @@ For each eligible issue, in order:
   re-sort the list by priority (§2), and name the additions and the new
   order in the status (2026-12-07: "please refrect all the
   newly assigned to me"; 2026-12-14: "also include all the new issues
-  assigned to me in your to do list").
+  assigned to me in your to do list"). Every status carries a Jira line
+  even when nothing is new: "Jira re-checked <HH:MMZ>: N open assigned,
+  none new" or the new keys (2026-12-21: the JQL had run at 07:27Z, but
+  the 08:42Z status did not say so and the user asked "i hope you have
+  included all new assinged issues to your que"; 2026-12-19: "also
+  include new issues assigned to me").
 - `getJiraIssue` again. Skip (log `skipped: state changed`) if the status,
   assignee or parent no longer match the criteria, or if someone else has
   commented that they are on it.

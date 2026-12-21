@@ -31,7 +31,15 @@ prompt that no allow rule silences. Search with one `grep -rl ... | xargs grep
 -n ...` pipe, write anything longer as a script under the scratchpad and run
 it with its absolute path, and give each path literally (2026-12-08: three
 such prompts in a4efc26c, a `for f in ${(f)F}` grep loop and two jar
-inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`).
+inspections built on `J=$(ls ...)` and `${${C%.class}//\//.}`). An `rm`
+on a variable, after a `cd`, or inside `docker exec ... "rm -rf .../*"`
+prompts too: serve another WAR on the shared stack with
+`claude-work/bin/swap-war.sh <war> [WEB-INF/classes/<X>.class]` (backup,
+copy, restart with exploded dirs cleared, health wait, served-class md5),
+and remove a copied-in spec with one literal-path `rm -f` in its own call
+(2026-12-20: all three permission-log prompts in a4efc26c were such chains).
+`claude-work/bin/oe-sql.sh` finds the shared DB itself, also while FHIR or
+the Bridge is stopped.
 
 > **NON-NEGOTIABLE: FIX EVERY BUG IDENTIFIED WHILE DOING THE WORK (user
 > instruction, restated 2026-09-27 after I listed bugs found in the walk as
@@ -651,7 +659,16 @@ each of which has bitten:
    function, step by step, carefully** (user-scope server `playwright`;
    tools `browser_navigate`, `browser_snapshot`, `browser_click`,
    `browser_type`, `browser_select_option`, `browser_take_screenshot`,
-   `browser_console_messages`, `browser_network_requests`).
+   `browser_console_messages`, `browser_network_requests`). They are
+   deferred: load them all with one `ToolSearch select:` before the first
+   browser call and again after every compaction. Elements go in `target`
+   (a bare ref or a selector), `browser_find` takes `text` or `regex`
+   (2026-12-20/21: calls sent without the schema failed "expected string,
+   received undefined → at target" in a4efc26c and in the two reviews that
+   skipped the ToolSearch; the three reviews that ran it first had none). **One browser
+   call per tool block**: a PreToolUse hook denies the second one (review-pr
+   §0); a known sequence goes in one `browser_run_code_unsafe` that logs the
+   state after each step (2026-12-19..21: 26 denials in a4efc26c).
 
    **Build two inventories from the diff before clicking anything.**
    - *Surface inventory.* `git diff upstream/develop...HEAD --stat --
