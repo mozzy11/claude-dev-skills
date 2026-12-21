@@ -944,6 +944,12 @@ mock agreed with you. Fix the code, then fix the test.
   (2026-11-05, #4954: an ArchUnit baseline reached develop unnoticed; "but do
   we need tat feature ??", "sorry where was it in the plan ??").
 
+- A line naming the paths a shared method serves, or what a test covers,
+  is checked against `git grep <method>` up to each path's entry point
+  before it goes in: list only the paths whose call chain reaches the
+  method, and only the cases the test drives (2026-12-21, #5645 r3: the
+  body said the user-choice reflex path shares the resolver and the IT
+  covers it; user-choice never calls it and the IT has no such case).
 - No footer, no signature, no "Generated with …" line (§0 Authorship).
 - Squash-merge commit body (when merging is instructed): the same four
   sections compressed to 3–6 sentences, again without trailers.

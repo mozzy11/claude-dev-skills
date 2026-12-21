@@ -1,5 +1,13 @@
 # Skill changelog
 
+## 2026-12-21 retro of 8d405aec (review-pr #5645 round 3, self-review)
+- review-pr §0 one-browser-call rule: a browser call that times out at 600 s is a frozen renderer; send no other browser call, kill the renderer, reopen big admin lists on one row. Evidence: Calculated Value rendered the clone's 1530 E2E calculations, and navigate, run_code, snapshot and tabs then waited 600 s each (21:03 to 21:33Z) until the renderer pid was killed.
+- review-pr §5: a later review round writes `pr<N>-review-r<k>.md`. Evidence: round 3 would have overwritten round 1's `pr5645-review.md`.
+- resolve-issue §4: a PR body line naming the paths a shared method serves, or what a test covers, is checked against the callers first. Evidence: #5645's body said the user-choice reflex path uses the resolver and the IT covers it; user-choice never calls it (TestReflexUtil:293, 376) and the IT has no such case, the review's only Optional item.
+- `claude-work/bin/oe-sql.sh`: on "relation ... does not exist" it lists the tables sharing a word of five or more letters with the missing name. Evidence: `test_calculation` printed no hint (the tables are `calculation`, `calculation_operation`).
+- Memory: hub_walks gains "Frozen renderer" (the kill recipe, `?id=` for Calculated Value, `[id="0_x"]` for ids that start with a digit; two selector errors this session).
+- Kept: swapping develop's AutoComplete.jsx into the PR copy showed the fix also covers Calculated Value (6 TypeErrors on develop, 0 on the PR), and the inversion with 572decea5e's TestReflexUtil proved the thread replies. No user corrections; permission log empty.
+
 ## 2026-12-21 retro of f5264787 (review-all-prs run 20261221-145205, reviewed through 18:40Z, still running); cc3cef8f (Talk reply, no friction) and 23097142 (headless review-pr round 2 of #5645, not corrected) dropped
 - review-all-prs §2a step 3 and §8, new `scripts/prune_clones.sh <n>...`: once a fix is pushed and recorded, remove each fix clone whose HEAD GitHub's PR head contains (it keeps the rest and says why). Evidence: 16 clones held 6 GB and the disk fell to 2.7 GB just before a WAR build; the script freed it to 8.3 GB with every clone confirmed contained.
 - review-all-prs §2a batch walks: a copy's frontend tests run with `vitest run --root <copy>/frontend`. Evidence: the third session to run vitest from the shared checkout's root (stray `.claude/worktrees` copies failed 6 tests that had nothing to do with #5654); the memory line alone did not stop it.
