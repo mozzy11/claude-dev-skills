@@ -1234,16 +1234,25 @@ warnings behind a green job; fixed in #22).
 
 ## Docker teardown (once the work is done)
 
-**Rule: delete everything a test created or pulled the moment it ends**
-(user, 2026-12-22: "always delete images, containers, cache after using it
-please it should be a rule"; "dont leave stuff you have created and pulled
-hanging"). This covers containers (stopped ones too) with their volumes and
-networks; walk helpers such as an EMR HAPI; the images pulled or built for
-the test, develop and release tags included (`docker rmi`); the build cache
-once no build is running (`docker builder prune -af`); cloned databases; and
-copies. Nothing is kept for a later run. Only what a live peer session or a
-running container still uses stays, and a stack handed to the user for
-manual validation stays until the merge (below).
+**Rule: everything extra to the default dev stack is deleted once it has
+been used** (user, 2026-12-22: "any extra images pulled, containers
+created, volumes must be removed and deleted after using it in a session
+... apart from the default dev stack ... including images, containers,
+volumes, cache"). The default dev stack is the `scripts/dev-stack` project
+(`oe2-*-dev`): its develop images, the base images its compose file uses,
+and its containers, volumes and networks. They stay. Everything else goes
+the moment its test ends:
+- light and isolated stacks, stopped containers included;
+- walk helpers such as an EMR HAPI, OpenMRS or MariaDB, with their volumes
+  and networks (`compose down -v`);
+- images pulled or built for the test: release tags, third-party images,
+  test builds (`docker rmi`);
+- the build cache, once no build is running (`docker builder prune -af`);
+- cloned databases and copies.
+
+Nothing is kept for a later run. Only items a live peer session or a running
+container still uses stay. A stack handed to the user for manual validation
+stays until the merge (below).
 
 **When "done" is depends on who merges** (user instruction, 2026-10-16,
 OGC-932: "where the PR doesn't auto merge, you tear down the session

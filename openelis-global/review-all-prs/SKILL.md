@@ -352,9 +352,10 @@ reason, and the final message names that count.
    as it ends** (user rule, 2026-12-22: "always delete images,
    containers, cache after using it"): once its reviews are posted, stop
    Vite, run `teardown-light-stack.sh <N>` (container, database, copy),
-   `docker rmi` any image pulled or built for it and prune the build
-   cache, before the next batch or PR, not at §8 (review-pr "Docker
-   teardown"). A stopped container still counts.
+   `docker rmi` any extra image pulled or built for it and prune the
+   build cache, before the next batch or PR, not at §8 (review-pr "Docker
+   teardown"). A stopped container still counts; the default dev stack
+   and its develop images stay.
 4. Findings. **Small PRs are finished by you, never sent back** (user,
    2026-11-30, after #3074 and #3293 sat for weeks on change requests:
    "only request changes for PRs that introduce a big feature; for small

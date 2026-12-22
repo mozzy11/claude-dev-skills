@@ -613,11 +613,16 @@ running or that the stack is down, which local fix was mounted, the database
 directories, the backup path, the report path, the open PRs, and the overall
 status. Remove only scratch extraction directories (`db/changelogs-*`) if
 space is short; everything else is evidence. Evidence means data, never
-Docker leftovers (user rule, 2026-12-22: "always delete images, containers,
-cache after using it"). Unless the user asked to keep the stack running,
-`docker rmi` the release and develop images the run pulled, any image it
-built, and its mounted-WAR containers, and run `docker builder prune -af`
-once no build is running.
+Docker leftovers (user rule, 2026-12-22: "anything extra apart from the
+default dev stack must be removed and cleared including images, containers,
+volumes, cache"). Unless the user asked to keep the stack running, remove
+the run's extra images, containers and cache:
+- `docker rmi` the release images the run pulled, any third-party image
+  and any image it built;
+- remove its mounted-WAR containers;
+- `docker builder prune -af` once no build is running.
+
+The OpenELIS develop images stay.
 
 ## Phase 13: retro
 

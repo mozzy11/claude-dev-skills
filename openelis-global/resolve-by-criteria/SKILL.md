@@ -571,13 +571,15 @@ the top.
 Docker here has 7.6 GB and is shared with other sessions, so every stack this
 session started is removed as soon as its issue is done, and again before the
 final report (user instruction, 2026-10-12):
-- **Rule: delete everything a test created or pulled the moment it ends**
-  (user, 2026-12-22: "always delete images, containers, cache after using
-  it please it should be a rule"). That covers containers (stopped ones
-  too) with their volumes and networks, the images pulled or built for it
-  (develop and release tags included), the build cache once no build is
-  running, cloned databases and copies. Only what a live peer session or a
-  running container still uses stays (resolve-issue "Docker teardown").
+- **Rule: everything extra to the default dev stack is deleted once it has
+  been used** (user, 2026-12-22: "anything extra apart from the default
+  dev stack must be removed and cleared including images, containers,
+  volumes, cache"). The default dev stack and its develop images stay.
+  Extra containers go, stopped ones too, with their volumes and networks.
+  So do extra images (release tags, third-party images, test builds), the
+  build cache once no build is running, cloned databases and copies. Only
+  items a live peer session or a running container still uses stay
+  (resolve-issue "Docker teardown").
 - **Register everything the moment you create it** (user instruction,
   2026-10-15: "as soon as a session completes its work, it cleans up the
   containers and volumes, data inserted, just not to fill up the memory"):
