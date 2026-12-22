@@ -348,11 +348,13 @@ reason, and the final message names that count.
    Playwright config in the copy with no setup projects; never run a repo
    spec project on a light stack, since `participant-setup` seeds through
    `docker exec <db> psql -d clinlims`, the shared database.
-   **Clear the containers as soon as a PR's or batch's testing ends**
-   (user, 2026-12-22: "please always clear the containers after testing
-   a PR"): once its reviews are posted, stop Vite and run
-   `teardown-light-stack.sh <N>` (container, database, copy) before the
-   next batch or PR, not at §8. A stopped container still counts.
+   **Delete everything a PR's or batch's test created or pulled as soon
+   as it ends** (user rule, 2026-12-22: "always delete images,
+   containers, cache after using it"): once its reviews are posted, stop
+   Vite, run `teardown-light-stack.sh <N>` (container, database, copy),
+   `docker rmi` any image pulled or built for it and prune the build
+   cache, before the next batch or PR, not at §8 (review-pr "Docker
+   teardown"). A stopped container still counts.
 4. Findings. **Small PRs are finished by you, never sent back** (user,
    2026-11-30, after #3074 and #3293 sat for weeks on change requests:
    "only request changes for PRs that introduce a big feature; for small

@@ -612,7 +612,12 @@ container you stopped in Phase 0. State in the final message: which tag is
 running or that the stack is down, which local fix was mounted, the database
 directories, the backup path, the report path, the open PRs, and the overall
 status. Remove only scratch extraction directories (`db/changelogs-*`) if
-space is short; everything else is evidence.
+space is short; everything else is evidence. Evidence means data, never
+Docker leftovers (user rule, 2026-12-22: "always delete images, containers,
+cache after using it"). Unless the user asked to keep the stack running,
+`docker rmi` the release and develop images the run pulled, any image it
+built, and its mounted-WAR containers, and run `docker builder prune -af`
+once no build is running.
 
 ## Phase 13: retro
 

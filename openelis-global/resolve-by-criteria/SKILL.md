@@ -571,6 +571,13 @@ the top.
 Docker here has 7.6 GB and is shared with other sessions, so every stack this
 session started is removed as soon as its issue is done, and again before the
 final report (user instruction, 2026-10-12):
+- **Rule: delete everything a test created or pulled the moment it ends**
+  (user, 2026-12-22: "always delete images, containers, cache after using
+  it please it should be a rule"). That covers containers (stopped ones
+  too) with their volumes and networks, the images pulled or built for it
+  (develop and release tags included), the build cache once no build is
+  running, cloned databases and copies. Only what a live peer session or a
+  running container still uses stays (resolve-issue "Docker teardown").
 - **Register everything the moment you create it** (user instruction,
   2026-10-15: "as soon as a session completes its work, it cleans up the
   containers and volumes, data inserted, just not to fill up the memory"):
@@ -584,8 +591,8 @@ final report (user instruction, 2026-10-12):
 - **When the work is done, run `claude-work/bin/session-cleanup.sh`** (no
   argument; it reads `CLAUDE_CODE_SESSION_ID`). It removes the registered
   items newest first, then prunes unused anonymous volumes (testcontainers
-  leftovers) and dangling images; named volumes, the build cache and other
-  sessions' items are never touched. It also deletes the checkout's
+  leftovers), dangling images and the build cache when no build is
+  running; named volumes and other sessions' items are never touched. It also deletes the checkout's
   untracked walk and E2E leftovers (repo-root downloads, files the specs
   stored under `volume/configuration/`; see "The checkout ends with no local
   dev leftovers" in resolve-issue), then `git status` must show only the

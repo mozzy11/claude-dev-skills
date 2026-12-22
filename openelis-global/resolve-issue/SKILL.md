@@ -1234,6 +1234,17 @@ warnings behind a green job; fixed in #22).
 
 ## Docker teardown (once the work is done)
 
+**Rule: delete everything a test created or pulled the moment it ends**
+(user, 2026-12-22: "always delete images, containers, cache after using it
+please it should be a rule"; "dont leave stuff you have created and pulled
+hanging"). This covers containers (stopped ones too) with their volumes and
+networks; walk helpers such as an EMR HAPI; the images pulled or built for
+the test, develop and release tags included (`docker rmi`); the build cache
+once no build is running (`docker builder prune -af`); cloned databases; and
+copies. Nothing is kept for a later run. Only what a live peer session or a
+running container still uses stays, and a stack handed to the user for
+manual validation stays until the merge (below).
+
 **When "done" is depends on who merges** (user instruction, 2026-10-16,
 OGC-932: "where the PR doesn't auto merge, you tear down the session
 artifacts after I manually validate and merge; that's when we consider it
@@ -1306,8 +1317,8 @@ session started is removed once the work is done (user instruction, 2026-10-12):
 - **When the work is done, run `claude-work/bin/session-cleanup.sh`** (no
   argument; it reads `CLAUDE_CODE_SESSION_ID`). It removes the registered
   items newest first, then prunes unused anonymous volumes (testcontainers
-  leftovers) and dangling images; named volumes, the build cache and other
-  sessions' items are never touched. It also deletes the checkout's
+  leftovers), dangling images and the build cache when no build is
+  running; named volumes and other sessions' items are never touched. It also deletes the checkout's
   untracked walk and E2E leftovers (repo-root downloads, files the specs
   stored under `volume/configuration/`; see "The checkout ends with no local
   dev leftovers" in resolve-issue), then `git status` must show only the
