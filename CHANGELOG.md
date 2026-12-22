@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-22 f5264787 (user instruction after review-all-prs run 20261221-145205)
+- review-all-prs §2a step 3, review-pr "Docker teardown", resolve-issue park step: clear a PR's containers (`teardown-light-stack.sh <N>`: container, database, copy) as soon as its testing ends or its ticket is parked, not at session end. Evidence: the user, "please always clear the containers after testing a PR" and "clear containers, cache and memory"; pr1802-webapp sat stopped 46 h after OGC-1802 was parked, with `clinlims_pr1802` and a 1.1 GB `iso/oe-1802` copy.
+- `claude-work/bin/teardown-light-stack.sh`: when `claude-work/pr<N>` is a symlink, it also removes the `claude-work/iso/` copy it points to. Evidence: the 1802 teardown removed only the link and left `iso/oe-1802`.
+
 ## 2026-12-21 retro of 8d405aec (review-pr #5645 round 3, self-review)
 - review-pr §0 one-browser-call rule: a browser call that times out at 600 s is a frozen renderer; send no other browser call, kill the renderer, reopen big admin lists on one row. Evidence: Calculated Value rendered the clone's 1530 E2E calculations, and navigate, run_code, snapshot and tabs then waited 600 s each (21:03 to 21:33Z) until the renderer pid was killed.
 - review-pr §5: a later review round writes `pr<N>-review-r<k>.md`. Evidence: round 3 would have overwritten round 1's `pr5645-review.md`.

@@ -278,7 +278,12 @@ the Bridge is stopped.
   <repo> wip-<ticket> <msg-file>` tags the working tree's changes without
   the index or the 10-minute commit hook, and `parked-check.sh <repo>
   <tag> [<base>] [<other-ref>]` proves a tag against the tree or another
-  tag; the hand-written loops prompted three times on 2026-12-03) and say it plainly in the first
+  tag; the hand-written loops prompted three times on 2026-12-03). Once
+  `parked-check.sh` proves the tag, clear the ticket's containers:
+  `teardown-light-stack.sh <N>` (container, database, copy); the next
+  turn redeploys from the tag (2026-12-22: parked OGC-1802 left
+  pr1802-webapp stopped for 46 h; the user: "please always clear the
+  containers after testing a PR"). Say it plainly in the first
   wait message: "the fix is ready, but your develop branch is carrying the
   OGC-xxxx PR, so this PR cannot open from it yet". Offer the two ways
   forward: wait, or open this one PR from a temporary branch on your fork.
