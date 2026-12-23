@@ -20,7 +20,10 @@ them explicitly, so there is nothing to ask about here either.
 Commands that never prompt: absolute paths, no `cd` chain, and container
 names written out in each call, never `C=<name>; docker exec $C ...` (that
 assignment chain raised a permission request in bypass mode, 2026-12-07,
-#5430 review). No zsh parameter expansion (`${(f)VAR}`, `${=VAR}`) and no
+#5430 review). The same holds for any `X=<path>; ... $X` chain and for
+`${VAR:-default}`: cleanup `rm -rf` goes alone in its own call with literal
+paths (2026-12-23, #5719 r1: an `I=<iso dir>; rm -rf ...; ls $I` cleanup
+chain asked for permission in bypass mode). No zsh parameter expansion (`${(f)VAR}`, `${=VAR}`) and no
 `files=$(git diff ...)` followed by a loop over it: pipe once
 (`git diff --name-only ... | xargs ...`) or write a scratchpad script and run
 it by its absolute path (2026-12-09: two such prompts in bypass mode on the
@@ -139,6 +142,12 @@ typed `docker exec ... psql` 147 times and hit 38 column errors such as
   slow page: send no other browser call, kill the renderer (hub_walks
   "Frozen renderer") and reopen big admin lists on one row (2026-12-21,
   #5645 r3: three 600 s waits on Calculated Value's 1530 rows, 30 min).
+  Carbon selectors that always fail: a Toggle is clicked through
+  `label[for="<toggle id>"]` (a `role=switch` click or its visually hidden
+  label text times out or hits strict mode), and an id that starts with a
+  digit is written `[id="8_finalresult"]`, never `#8_finalresult`
+  (2026-12-23: five reviewer sessions on #5716, #5719 and #5724 lost calls
+  to both, though hub_walks already held them).
 - **A person wrote this code, and you are reviewing it, not grading it**
   (user instruction, 2026-09-21). The author is a colleague who has already
   thought about most of what you are about to notice — often a community
