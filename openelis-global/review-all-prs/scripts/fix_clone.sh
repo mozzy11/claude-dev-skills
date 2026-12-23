@@ -16,6 +16,9 @@ git -C "$D" remote get-url fork >/dev/null 2>&1 || git -C "$D" remote add fork "
 git -C "$D" remote get-url upstream >/dev/null 2>&1 || git -C "$D" remote add upstream https://github.com/DIGI-UW/OpenELIS-Global-2.git
 git -C "$D" fetch -q fork "$BR"
 git -C "$D" fetch -q upstream develop
+# origin is the shared checkout, which keeps no current develop branch; repo tests and checks that
+# diff against origin/develop (check-liquibase-changelogs.py) read today's develop through this ref.
+git -C "$D" update-ref refs/remotes/origin/develop refs/remotes/upstream/develop
 if git -C "$D" rev-parse --verify -q "refs/heads/$BR" >/dev/null; then
   git -C "$D" checkout -q "$BR"
 else

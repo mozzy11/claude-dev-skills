@@ -82,7 +82,10 @@ the report for the user.
      it works"). Only when every item is implemented and verified working:
      `prs.py dismiss <key> --reviewer <login> --asked "..." --evidence-sha <commit> --message-file <file>`.
      The message is in mozzy11's voice, names what was asked and the commit
-     that implements it, and thanks the reviewer; a dismissal stays on the
+     that implements it (the full 40-character sha goes in `--evidence-sha`
+     and the message quotes it, or `dismiss` refuses; it can outlast two
+     minutes, so run it in the background: 2026-12-24, #5630 and #5652),
+     and thanks the reviewer; a dismissal stays on the
      timeline for good, so it must be accurate. Anything not implemented, or
      a request that is a judgement call rather than a defect, stays: report
      it in G or C. Excluded PRs are never touched.
@@ -219,7 +222,7 @@ then the step below, then `prs.py decide <key>`, then carry out its actions
 | `skip-draft` | Nothing. `decide` puts it in G (draft). |
 | `check-base` | The PR targets another branch. If that branch is retired, use §4. Otherwise `decide` puts it in G with the reason. |
 | `check-obsolete` | §4. If it is not obsolete, continue with the step shown as `(then ...)`. |
-| `gate` | The head is unchanged since your last clean review. Read the comments and reviews posted since that review. If nothing new, go straight to `decide` (no re-review, no re-test). If something new, review it as `re-review`. |
+| `gate` | The head is unchanged since your last clean review. Read the comments and reviews posted since that review: `python3 -I <skill>/scripts/gate_activity.py <n>...` over every gate PR at once prints what others posted after your last review or comment. If nothing new, go straight to `decide` (no re-review, no re-test). If something new, review it as `re-review`. Every gate PR gets its `decide` in the loop, not at the report (2026-12-24: 72 gate PRs had none and the first report put 76 in N). |
 | `verify-fixes` | §5e: verify the fixes from an earlier run. |
 | `waiting-on-author` | A **small** PR, or a big PR whose standing request is only nits (§2a step 4): do the requested changes yourself, then approve and merge it on green; a big one only on a valid issue (§2c; without one: fix, do not approve, B). A big PR with a major request: `prs.py record <key> --review waiting-on-author`, then `decide` (C), with no new review or comment. |
 | `low-risk-review` | §3. |
@@ -302,7 +305,11 @@ reason, and the final message names that count.
    run's `createdAt` with the fix's merge time (2026-12-08: 18 PRs red on
    runs created before #5428). "GitHub created no <workflow> run" on a
    head that update-branch did not move cannot be retried in the run; it
-   goes in the report for the next run's kick.
+   goes in the report for the next run's kick. A wave job that waits for
+   the queue to fall under a low mark never sends when the queue holds
+   above 150 (2026-12-24: 175 to 195 for hours, 69 of 85 approved PRs
+   never kicked): stop it before §7 and list the unkicked keys in the
+   report, as the next run's first kicks.
    Batch walks (several PRs merged on one light stack): build the batch ref
    with `<skill>/scripts/build_batch.sh <ref name> <pr>...` (merge-tree on
    upstream/develop, no checkout; a PR it reports as CONFLICT goes to its
@@ -325,7 +332,11 @@ reason, and the final message names that count.
    yourself (2026-12-20: #5570's inactive-rule test passed on develop
    because its fixture rule had no action). Where a PR test calls a
    method the PR adds, revert only the behaviour line so it compiles
-   (#5607). Worked example: `claude-work/review-all-prs/runs/20261219-205050/tools/invert-b2.sh`
+   (#5607). Sort the batch before the first inversion run: a PR whose
+   tests use a method, inner type or widened visibility its main diff
+   adds gets a behaviour-line mutation script, the rest one file revert
+   (2026-12-24: one combined revert failed to compile three times, on
+   #5659, #5710 and #5713). Worked example: `claude-work/review-all-prs/runs/20261219-205050/tools/invert-b2.sh`
    (backup, overlay, one `mvn -o test`, restore, compare with the batch
    ref). A `ReferenceError`
    can come from another PR in the batch (#4737 deleted the then-unused
