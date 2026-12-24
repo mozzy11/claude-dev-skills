@@ -810,6 +810,58 @@ class Rules(unittest.TestCase):
         self.assertEqual(CFG["repos"], ["DIGI-UW/OpenELIS-Global-2"])
         self.assertFalse(CFG["discover"])
 
+    def test_ui_change_on_valid_issue_needs_screenshots(self):
+        """User, 2026-12-24: screenshots on the approval of a valid PR with a valid issue that changes the UI."""
+        human = {"__typename": "User", "login": "contributor1"}
+        bot = {"__typename": "Bot", "login": "openelis-bot"}
+        ui = ["frontend/src/components/admin/AnalyzerTypes.jsx", "src/main/java/org/x/Foo.java"]
+        self.assertEqual(policy.ui_paths(ui, CFG), ["frontend/src/components/admin/AnalyzerTypes.jsx"])
+        self.assertEqual(policy.ui_paths(["frontend/src/index.jsx", "frontend/src/languages/en.json",
+                                          "src/main/webapp/pages/common/Header.jsp"], CFG),
+                         ["frontend/src/index.jsx", "frontend/src/languages/en.json", "src/main/webapp/pages/common/Header.jsp"])
+        not_ui = ["frontend/src/components/x/__tests__/A.test.jsx", "frontend/src/components/x/A.spec.js",
+                  "frontend/src/__mocks__/fileMock.js", "frontend/src/languages/fr.json", "frontend/src/types.d.ts",
+                  "frontend/playwright/tests/a.spec.ts", "frontend/package.json"]
+        self.assertEqual(policy.ui_paths(not_ui, CFG), [])
+        plain = "Walked the analyzer type list end to end."
+        shot = plain + "\n\n![Type list](https://raw.githubusercontent.com/mozzy11/OpenELIS-Global-2/abc123/pr5/a.png)"
+        why = policy.screenshot_refusal(ui, True, human, plain, CFG)
+        self.assertIn("AnalyzerTypes.jsx", why)
+        self.assertIn("--no-screens", why)
+        self.assertIsNone(policy.screenshot_refusal(ui, True, human, shot, CFG))
+        self.assertIsNone(policy.screenshot_refusal(ui, True, human, '<img width="600" src="https://x.test/a.png">', CFG))
+        self.assertIsNone(policy.screenshot_refusal(ui, False, human, plain, CFG), "no valid issue: exempt")
+        self.assertIsNone(policy.screenshot_refusal(ui, True, bot, plain, CFG), "bots: exempt")
+        self.assertIsNone(policy.screenshot_refusal(ui, True, human, plain, CFG, waiver="renamed a prop only"))
+        self.assertIsNotNone(policy.screenshot_refusal(ui, True, human, plain, CFG, waiver="  "))
+        self.assertIsNone(policy.screenshot_refusal(["src/main/java/org/x/Foo.java"], True, human, plain, CFG))
+        self.assertIsNotNone(policy.screenshot_refusal(ui, True, human, "![local](./a.png)", CFG), "a local path renders nowhere")
+        src = (ROOT / "scripts" / "prs.py").read_text()
+        review_src = src[src.index("def cmd_review"):src.index("def cmd_dismiss")]
+        self.assertLess(review_src.index("screenshot_refusal"), review_src.index('gh(["pr", "review"'))
+
+    def test_pr_screens_validates_before_upload(self):
+        import tempfile
+        import pr_screens
+        self.assertEqual(pr_screens.sniff(pr_screens.tiny_png()), "png")
+        self.assertIsNone(pr_screens.sniff(b"<html>"))
+        self.assertEqual(pr_screens.slug("Analyzer types: new Drafts tab!"), "analyzer-types-new-drafts-tab")
+        self.assertIn("dash", pr_screens.caption_problem("Before " + chr(0x2014) + " develop"))
+        self.assertIn("brackets", pr_screens.caption_problem("List [after]"))
+        self.assertIsNone(pr_screens.caption_problem("The type list on develop"))
+        with tempfile.TemporaryDirectory() as d:
+            png = Path(d) / "a.png"
+            png.write_bytes(pr_screens.tiny_png())
+            items = pr_screens.plan("pr5671", [(str(png), "Drafts tab after the change")], "20261224-120000")
+            self.assertEqual(items[0]["path"], "pr5671/20261224-120000-01-drafts-tab-after-the-change.png")
+            txt = Path(d) / "a.txt"
+            txt.write_text("not an image")
+            with self.assertRaises(SystemExit):
+                pr_screens.plan("pr5671", [(str(txt), "text")], "20261224-120000")
+        md = pr_screens.markdown("mozzy11/OpenELIS-Global-2", "c0ffee", items)
+        self.assertTrue(policy.has_screenshots(md))
+        self.assertIn("https://raw.githubusercontent.com/mozzy11/OpenELIS-Global-2/c0ffee/pr5671/", md)
+
 
 if __name__ == "__main__":
     unittest.main()

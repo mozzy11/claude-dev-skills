@@ -131,6 +131,42 @@ def match_any(path: str, globs: list[str]) -> bool:
     return False
 
 
+IMAGE_EMBED = re.compile(r"!\[[^\]]*\]\(\s*https://[^\s)]+[^)]*\)|<img\s[^>]*\bsrc=[\"']https://", re.I)
+
+
+def ui_paths(paths: list[str], cfg: dict) -> list[str]:
+    """Changed files that render something a user sees (config screenshots.ui_globs, minus
+    screenshots.ui_exclude_globs: tests, mocks, type declarations)."""
+    sc = cfg.get("screenshots") or {}
+    return [p for p in paths
+            if match_any(p, sc.get("ui_globs", [])) and not match_any(p, sc.get("ui_exclude_globs", []))]
+
+
+def has_screenshots(body: str) -> bool:
+    return bool(IMAGE_EMBED.search(body or ""))
+
+
+def screenshot_refusal(paths: list[str], issue_ok: bool, author: dict | None, body: str, cfg: dict,
+                       waiver: str | None = None) -> str | None:
+    """Why an approval may not go out yet for want of screenshots, or None.
+
+    User, 2026-12-24: "attach screen shots where there are ui changes or new
+    screen shots for a valid PR with valid issue". The approval of a PR on a
+    valid issue whose diff changes the UI embeds screenshots from the live
+    walk (scripts/pr_screens.py hosts them). A waiver names why the UI files
+    change nothing visible. Bots and PRs without a valid issue are exempt.
+    """
+    if (waiver or "").strip() or not issue_ok or is_bot(author, cfg):
+        return None
+    ui = ui_paths(paths, cfg)
+    if not ui or has_screenshots(body):
+        return None
+    shown = ", ".join(ui[:4]) + (f" and {len(ui) - 4} more" if len(ui) > 4 else "")
+    return (f"the PR has a valid issue and changes the UI ({shown}), but the body embeds no screenshot; "
+            "attach the walk's screenshots with scripts/pr_screens.py (SKILL.md §2a step 3), or pass "
+            "--no-screens \"<why nothing visible changed>\"")
+
+
 def exclusion_reason(author: dict, cfg: dict) -> str | None:
     """Excluded authors are matched on the PR author (the opener), by login or display name."""
     login = norm_login(author.get("login"))

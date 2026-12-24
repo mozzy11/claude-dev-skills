@@ -1,6 +1,6 @@
 ---
 name: review-all-prs
-description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), approves and merges every small PR, and every big PR on a valid issue (a Jira key, a GitHub issue the core team created or approved, or a contributor's bug or improvement issue it validated on develop, never a new feature), once its nits are fixed, no change request stands and every check is green (never past protection), fixes the nits of a big PR without a valid issue but never approves or merges it and lists it for the user's approval (never commenting on the PR about its issue), closes a PR together with its contributor issue when the issue does not reproduce, closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
+description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), approves and merges every small PR, and every big PR on a valid issue (a Jira key, a GitHub issue the core team created or approved, or a contributor's bug or improvement issue it validated on develop, never a new feature), once its nits are fixed, no change request stands and every check is green (never past protection), fixes the nits of a big PR without a valid issue but never approves or merges it and lists it for the user's approval (never commenting on the PR about its issue), closes a PR together with its contributor issue when the issue does not reproduce, closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, attaches the live walk's screenshots to the approval of a UI change on a valid issue, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
 ---
 
 # Review all PRs
@@ -359,6 +359,34 @@ reason, and the final message names that count.
    Playwright config in the copy with no setup projects; never run a repo
    spec project on a light stack, since `participant-setup` seeds through
    `docker exec <db> psql -d clinlims`, the shared database.
+   **Screenshots for a valid PR on a valid issue that changes the UI**
+   (user, 2026-12-24: "attach screen shots where there are ui changes or
+   new screen shots for a valid PR with valid issue"). The UI is what
+   `screenshots.ui_globs` in `config.json` names (React components and
+   styles, `en.json` wording, legacy JSPs; tests excluded). During the
+   walk, screenshot each new screen (its main view, plus each new modal or
+   empty state the walk opens) and each changed screen in the state the
+   PR changes; for a changed screen add the same view on develop from the
+   default dev stack (read only) when it serves develop, captioned as
+   before and after. Scope each shot to the changed element or the
+   viewport (`browser_take_screenshot` with `ref` and `element`), never a
+   full page of a long table, with walk data only: no `.env` credential,
+   token or typed password in view. Move the PNGs from where the MCP put
+   them (review-pr §3) to `runs/<id>/screens/pr<N>/` before the teardown
+   below. When you write the approval draft (step 5), host them:
+   `python3 -I <skill>/scripts/pr_screens.py <n> --shot <png> "<caption>" [--shot ...] --out <run dir>/screens/pr<N>/embed.md`.
+   GitHub has no upload API for comments, so it commits them under
+   `reviews/pr<N>/` of the public repo `mozzy11/oe-pr-screenshots` (no
+   workflows; resolve-issue's `pr-shot.sh` uses it too), checks that each
+   URL serves the image and prints markdown pinned to that commit, which
+   no later upload can change; put it at the end of the body
+   under a "Screenshots from the walk:" line. A re-approval after new
+   commits reuses that markdown unless they change the screen. `prs.py
+   review --event approve` refuses such a PR whose body embeds no image;
+   when the UI files change nothing visible (a hook refactor, a renamed
+   prop), pass `--no-screens "<why>"`, which the ledger keeps. Bots and
+   PRs without a valid issue need none. `pr_screens.py --check` tests the
+   hosting path.
    **Delete everything a PR's or batch's test created or pulled as soon
    as it ends** (user rule, 2026-12-22: "always delete images,
    containers, cache after using it"): once its reviews are posted, stop
@@ -428,7 +456,8 @@ reason, and the final message names that count.
    `prs.py record <key> --review clean|fixed|changes --sha <head you reviewed> --summary "..." --findings "..." --tests "..."`
    adding `--issue "..."` for each blocking finding. With `--review
    clean`, write the approval body to the review draft file at the same
-   time, from the walk and test evidence, so whoever posts it when CI
+   time, from the walk and test evidence (with the screenshot markdown
+   where step 3 asks for it), so whoever posts it when CI
    turns green (a resumed session included) has it (2026-11-25: 79 of 82
    drafts were missing at the end and had to be rebuilt from the logs).
 6. `prs.py decide <key>`, then §2b.
@@ -439,7 +468,8 @@ reason, and the final message names that count.
   you verified first) to the review draft file, then
   `prs.py review <key> --event approve --body-file <file> --sha <head>`.
   It does nothing if you already approved this head. It refuses a body with
-  an em or en dash, or with any AI attribution on someone else's PR.
+  an em or en dash, or with any AI attribution on someone else's PR, and
+  a UI change on a valid issue whose body embeds no screenshot (§2a step 3).
 - **request-changes**: post with inline comments per review-pr §4 and §5
   (pending review through the API, then submit with `REQUEST_CHANGES`),
   then `prs.py record <key> --posted request-changes`. A body-only review

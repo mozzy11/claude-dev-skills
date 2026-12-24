@@ -984,11 +984,20 @@ def cmd_review(args, cfg, st):
     if args.event == "approve":
         entry0 = ledger["prs"].get(key) or {}
         category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
+        v = None
         if policy.needs_issue(category, cfg, live["author"]):
             v = issue_verdict(live, cfg, entry0, ledger.get("issues"))
             if v["verdict"] != "ok":
                 die(f"refused: a big PR without a valid issue is never approved ({v['why']}); "
                     "validate a contributor's issue first (SKILL.md §2c), otherwise list it for the user")
+        paths = [f["path"] for f in live["files"]]
+        body0 = Path(args.body_file).read_text()
+        if (not args.no_screens and policy.ui_paths(paths, cfg) and not policy.has_screenshots(body0)
+                and not policy.is_bot(live["author"], cfg)):
+            v = v or issue_verdict(live, cfg, entry0, ledger.get("issues"))
+            why = policy.screenshot_refusal(paths, v["verdict"] == "ok", live["author"], body0, cfg)
+            if why:
+                die(f"refused: {why}")
         standing = policy.standing_change_requests(live)
         if standing:
             die(f"refused: changes requested by {', '.join(standing)} still stand on {key}; once every item is "
@@ -1008,6 +1017,8 @@ def cmd_review(args, cfg, st):
     entry = entry_for(ledger, key)
     entry.setdefault("posted", []).append({"run": run["id"], "event": args.event, "sha": live["headRefOid"], "at": iso(now_utc())})
     history(entry, run, f"posted {args.event} @{live['headRefOid'][:9]}")
+    if args.event == "approve" and args.no_screens:
+        history(entry, run, f"approved without screenshots: {args.no_screens}")
     rec_for(run, key).setdefault("posted", []).append(args.event)
     st.save_ledger(ledger)
     st.save_run(run)
@@ -1951,6 +1962,8 @@ def main(argv=None):
     s.add_argument("--event", required=True, choices=["approve", "request-changes", "comment"])
     s.add_argument("--body-file", required=True)
     s.add_argument("--sha")
+    s.add_argument("--no-screens", metavar="WHY",
+                   help="approve a UI change on a valid issue without screenshots: why nothing visible changed")
     s = sub.add_parser("dismiss")
     s.add_argument("key")
     s.add_argument("--reviewer", required=True)
