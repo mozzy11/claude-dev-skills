@@ -1548,6 +1548,7 @@ def cmd_issue_check(args, cfg, st):
     ic = cfg["issue_check"]
     wanted = {key_of(*parse_key(k, cfg)) for k in args.keys} if args.keys else None
     flagged = ok = 0
+    jira_to_check: dict[str, list[str]] = {}
     for key, pr in inv["prs"].items():
         if wanted is not None and key not in wanted:
             continue
@@ -1558,6 +1559,8 @@ def cmd_issue_check(args, cfg, st):
                 or not policy.needs_issue(category, cfg, pr["author"])):
             rec.pop("issue_check", None)
             continue
+        for jk in issue_refs(pr, cfg)[1]:
+            jira_to_check.setdefault(jk, []).append(key.rsplit("#", 1)[-1])
         v = rec["issue_check"] = issue_verdict(pr, cfg, entry, ledger.get("issues"))
         flagged += v["verdict"] == "flag"
         ok += v["verdict"] == "ok"
@@ -1569,6 +1572,14 @@ def cmd_issue_check(args, cfg, st):
                      if todo else ""))
     st.save_run(run)
     print(f"issue check: {flagged} flagged, {ok} linked to an approved issue")
+    if jira_to_check:
+        keys = sorted(jira_to_check)
+        print("JIRA LOOKUP required now, before any approval or merge rests on these keys: one "
+              f"searchJiraIssuesUsingJql call, jql \"key in ({', '.join(keys)})\" (on a 400 for a missing key, "
+              "getJiraIssue one by one); each missing key -> record --issue-flag \"<key> not found in Jira\". "
+              "A 'requires authentication' notice is not evidence; only a failed call is (SKILL.md §2c).")
+        for k in keys:
+            print(f"  {k}: PR {', '.join('#' + n for n in jira_to_check[k])}")
 
 
 def _linked_issue(live: dict, cfg: dict, number: int, known: dict) -> dict | None:

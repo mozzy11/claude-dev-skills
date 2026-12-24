@@ -494,9 +494,17 @@ reason, and the final message names that count.
 maintenance and bots never do. `show`, `decide` and `issue-check` give the
 verdict, and `issue-check` prints `VALIDATE <issue>` for each one to judge.
 
-- **Valid without you:** a Jira key (look it up with `getJiraIssue`; a key
-  that does not exist gets `record --issue-flag "OGC-n not found in
-  Jira"`), a GitHub issue opened by `issue_check.core_team`, or one a core
+- **Valid without you:** a Jira key, once looked up (a key that does not
+  exist gets `record --issue-flag "OGC-n not found in Jira"`). `issue-check`
+  ends with a `JIRA LOOKUP` line naming every key; run that one
+  `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` call (cloudId
+  `uwdigi.atlassian.net`) before the report. The session-start notice that
+  `atlassian` or `claude.ai Atlassian MCP` "requires authentication" is
+  not evidence that Jira is down: only a failed call is (2026-12-24, third
+  time: the run reported Jira unreachable without one call, the user asked
+  "what do you mean you couldn't connect to jira", and the first call
+  answered; branch `feat/ogc-5490-...` named a key that does not exist).
+  Also valid: a GitHub issue opened by `issue_check.core_team`, or one a core
   team member assigned to the PR author. A core team member's comment that
   approves the issue ("go ahead", "yes, please fix this") counts too:
   `prs.py validate-issue <key> --issue <n> --core-approval <comment URL>`
