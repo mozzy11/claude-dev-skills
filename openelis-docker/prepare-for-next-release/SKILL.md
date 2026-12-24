@@ -392,7 +392,8 @@ HIGH; otherwise it is listed for the recommendation.
 to `DIGI-UW:develop` (from the fork, following the `resolve-issue` gates:
 failing test first, minimal general fix, targeted tests, full backend suite in
 an isolated copy before the first push, cold spotless in the maven container,
-no AI attribution, concise body, CI watcher). Every further issue discovered
+no AI attribution, concise body with a Screenshots section when a fix
+changes what a screen shows (`resolve-issue` §4), CI watcher). Every further issue discovered
 on the upgraded instance, migration or application, is a new commit on that
 same PR, and the PR body's issue list grows with it. Merge only when the user
 says so. If Jira (Atlassian MCP) is connected, one issue per defect, keys in

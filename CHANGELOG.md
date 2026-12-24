@@ -1,5 +1,10 @@
 # Skill changelog
 
+## 2026-12-24 a4efc26c (user instruction during the OGC-1506 slice)
+- resolve-issue §4: a PR whose change is visible (a component, style or on-screen string, a new screen, modal, tab or state, or a backend change that adds a visible row, status or message) gets a Screenshots section before Notes: before/after for a changed view, one shot per new screen or state, messages captured when they show, two to six cropped images with one-line captions, test data only, walk rows from earlier builds deleted first; a review round that changes the screen re-captures under the same name. §3b now keeps the develop shot from the reproduce round for it. Evidence: the user, "attach screen shots to PRs where necessary in case of ui change or new screen" and "add the necessary screenshots to help reviewers".
+- resolve-by-criteria §3c and prepare-for-next-release §10 point at that rule.
+- New `claude-work/bin/pr-shot.sh <TICKET> <images>`: uploads to the public repo mozzy11/oe-pr-screenshots through the contents API (created on first use; replaces a file of the same name) and prints the markdown lines. A release on the fork was ruled out: the fork has Actions enabled and backend.yml, frontend.yml and e2e-playwright.yml run on `release: published`. First used for OGC-1506 (4 images, all 200 image/png).
+
 ## 2026-12-24 retro of d03db1a9 (review-all-prs run 20261223-205101; its opening retro is 778daeb), reviewed through 2026-12-24T00:10Z
 - review-all-prs §0 rule 1: `dismiss` takes the full 40-character evidence sha, the message must quote it, and the call can outlast two minutes (run it in the background). Evidence: #5630 was refused twice on `2612904c02`, and #5652 was refused with "the message must name the commit that implements the request" after a 120 s foreground timeout.
 - review-all-prs gate step and new `scripts/gate_activity.py`: one call lists what others posted after my last review on every gate PR, and each gate PR gets its decide inside the loop. Evidence: 72 gate PRs had no decide until the report showed 76 in N, and the activity check ran only at the end (it found kansalshivam's open questions on #5371 and #5475).

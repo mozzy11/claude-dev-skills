@@ -355,7 +355,9 @@ For each eligible issue, in order:
   inversion verification, the **live-test gate** (surface and function
   inventories built from the diff, every function driven carefully through
   the UI via the Playwright MCP and via the API, expected vs observed
-  recorded per row, evidence pasted), draft PR, CI to green, ready, the independent
+  recorded per row, evidence pasted), draft PR (with before/after
+  screenshots when the change is visible, resolve-issue §4), CI to green,
+  ready, the independent
   review carrying the Claude attribution line, addressing that review as
   mozzy11, CI green again, and the Jira "In Review" move with a short
   comment.
