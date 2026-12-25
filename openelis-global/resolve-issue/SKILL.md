@@ -40,6 +40,10 @@ and remove a copied-in spec with one literal-path `rm -f` in its own call
 (2026-12-20: all three permission-log prompts in a4efc26c were such chains).
 A plain path variable prompts as well (`OE=<repo>; git -C $OE show ...`,
 `F=<file>; grep ... $F`; 2026-12-22, two in a4efc26c): write the path out.
+A tool that needs its cwd (`python3 -m unittest discover`, `node
+scripts/i18n-check.cjs`) runs as `claude-work/bin/in-dir.sh <dir> <cmd>
+...`, and prettier/eslint take literal absolute paths (2026-12-25: three
+more `cd <iso copy> && ...` prompts in a4efc26c, one with `F=...; ${=F}`).
 Anything under `.git/` is protected: leave git's "too many unreachable loose
 objects" warning alone, never `rm -f .git/gc.log` or `git prune` (2026-12-23).
 `claude-work/bin/oe-sql.sh` finds the shared DB itself, also while FHIR or

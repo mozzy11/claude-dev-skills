@@ -23,7 +23,10 @@ assignment chain raised a permission request in bypass mode, 2026-12-07,
 #5430 review). The same holds for any `X=<path>; ... $X` chain and for
 `${VAR:-default}`: cleanup `rm -rf` goes alone in its own call with literal
 paths (2026-12-23, #5719 r1: an `I=<iso dir>; rm -rf ...; ls $I` cleanup
-chain asked for permission in bypass mode). No zsh parameter expansion (`${(f)VAR}`, `${=VAR}`) and no
+chain asked for permission in bypass mode; it recurred on 2026-12-24/25 in
+the #157 and #5764 r2 cleanups, `S=<oe-sql.sh>; $S ...`, `D=<dir>; rm $D/*`,
+`cd /private/tmp; W=...`). A tool that needs its cwd runs as
+`claude-work/bin/in-dir.sh <dir> <cmd> ...`. No zsh parameter expansion (`${(f)VAR}`, `${=VAR}`) and no
 `files=$(git diff ...)` followed by a loop over it: pipe once
 (`git diff --name-only ... | xargs ...`) or write a scratchpad script and run
 it by its absolute path (2026-12-09: two such prompts in bypass mode on the
@@ -144,7 +147,10 @@ typed `docker exec ... psql` 147 times and hit 38 column errors such as
   #5645 r3: three 600 s waits on Calculated Value's 1530 rows, 30 min).
   Carbon selectors that always fail: a Toggle is clicked through
   `label[for="<toggle id>"]` (a `role=switch` click or its visually hidden
-  label text times out or hits strict mode), and an id that starts with a
+  label text times out or hits strict mode); a `hideLabel` Toggle with empty
+  `labelA`/`labelB` (table-row switches) has a zero-size label, so click its
+  `.cds--toggle__switch` (2026-12-25: #5764 r1 and r2 lost 30 s timeouts on
+  `label[for^="enabled-"]` and `.cds--toggle label`), and an id that starts with a
   digit is written `[id="8_finalresult"]`, never `#8_finalresult`
   (2026-12-23: five reviewer sessions on #5716, #5719 and #5724 lost calls
   to both, though hub_walks already held them).
@@ -898,6 +904,11 @@ Run these before reading logic:
       name: export `DB_CONTAINER` and `HARNESS_DB_CONTAINER` as
       `$COMPOSE_PROJECT_NAME-db.openelis.org-1` (from `scripts/dev-stack env`),
       or every spec is skipped behind a failed setup (#4769, 2026-10-20).
+      On a light stack the helpers still `psql -d clinlims`, never
+      `clinlims_pr<N>`: export nothing (that would seed the shared develop
+      DB), run the PR's specs with `--no-deps`, and judge seeding specs by
+      CI; light-stack-up.sh prints this (2026-12-25: both #5770 rounds lost
+      a run to `No such container: openelisglobal-database`).
 
     Wait with Monitor (ground rule: no foreground `sleep`). Pass
     spec basenames as filters (`ogc-1483 ogc-1488`), not absolute paths: run
