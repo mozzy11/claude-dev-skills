@@ -1,5 +1,12 @@
 # Skill changelog
 
+## 2026-12-25 719eedb4 (review-all-prs run 20261225-105439), reviewed through 2026-12-25T14:45Z
+- review-all-prs §6: a red `CodeQL` check (code scanning, on develop since #5729, merged by this run's §1 merge-approved) gets the test-only fix recipe: drop `csrf.disable()` in MockMvc test chains and send `.with(csrf())`; `randomInt` from `node:crypto` for Playwright names; resolve the alert threads once CodeQL is green. Evidence: #5617, #5224, #5225 and #4684 turned red on it within hours; memory hub_ci gets the same fact for new tests.
+- review-all-prs §7 and new `scripts/undecided.py`: lists the run's PRs that still need a decide by plan step and `--decide` runs them. Evidence: 173 PRs (112 gate) had none at §7 after the compaction, the second run in a row (2026-12-24: 72 gate PRs); the decide list was rebuilt by hand twice in this session.
+- review-all-prs §3: a contributor's PR editing non-English locale files fails the `Translation source-of-truth check` by design; do not fix or approve those edits, name the keys in G. Evidence: #5748 was fixed and approved, then red on that check.
+- `scripts/kick_ci.py`: `head()` retries a reply that is not JSON, not only an empty one, and names what came back. Evidence: a kick wave died on a JSONDecodeError at line 34.
+- Kept: inversion runs before every approval (the #5741 timeout test passed on the old pattern at 800 spaces and was raised to 2000; #5475's no-lab-unit test fails only under its mutation). No user corrections; queue and permission log empty.
+
 ## 2026-12-25 validate-issues run 20261225-135706 (this session; its opening retro is 109f98f)
 - validate-issues §4 and `scripts/apply.py`: `good first issue` goes only on an issue nobody has claimed in its body or comments; the claim patterns moved from assignments.py into apply.py and both use them. Evidence: 9 labels applied, then 8 removed minutes later once §4b assigned their claimants (#5644, #5648, #5651, #5717, #5728, #5736, #5747, #5760); a replay of the run with the fix labels only #5753.
 - validate-issues §4b: `"keep": true` only keeps a stale assignee. The old line ("Set assign and keep: true") would, read literally, have cancelled the #3337 and #4261 unassignments. `"decision"` is named there too.

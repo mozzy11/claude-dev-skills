@@ -20,14 +20,17 @@ def sh(args):
 
 
 def head(n):
-    """The PR's head and mergeable state. gh sometimes answers with nothing under a busy
-    queue (2026-12-21: two waves of 38 stopped on an empty reply), so retry before failing."""
+    """The PR's head and mergeable state. gh sometimes answers with nothing, or with text that
+    is not JSON, under a busy queue (2026-12-21: two waves of 38 stopped on an empty reply;
+    2026-12-25: a wave died on a JSONDecodeError), so retry both before failing."""
+    out = ""
     for attempt in range(4):
         out = sh(["gh", "pr", "view", n, "--repo", REPO, "--json", "headRefOid,mergeable"]).stdout
-        if out.strip():
+        try:
             return json.loads(out)
-        time.sleep(5 * (attempt + 1))
-    raise SystemExit(f"#{n}: gh pr view returned nothing four times; rerun kick_ci.py from #{n}")
+        except ValueError:
+            time.sleep(5 * (attempt + 1))
+    raise SystemExit(f"#{n}: gh pr view gave no JSON four times ({out.strip()[:120]!r}); rerun kick_ci.py from #{n}")
 
 
 for n in sys.argv[1:]:

@@ -612,7 +612,12 @@ renamed argument in a locale the app loads (en_GB, en_LK, en_PG and every
 non-English file; en-US reads `en.json`) blocks the PR: one plain comment
 naming the keys for a Transifex fix, then C. A shape problem in the source
 strings (memory `project_transifex_plural_shape`) goes to the report, not
-onto the bot's PR.
+onto the bot's PR. A contributor's PR that edits non-English locale files
+fails the `Translation source-of-truth check` by design (only the bot's
+`chore/update-transifex` branch passes it): do not fix or approve those
+edits; keep any `en.json` change, and name the PR and its keys in G for a
+Transifex correction (2026-12-25: #5748 was fixed and approved, then red
+on that check).
 
 In plain terms (user, 2026-11-23):
 - **Low-risk maintenance and bot PRs need no issue** (user, 2026-12-16:
@@ -856,6 +861,16 @@ notice ends the wait. Then for each key:
   with `red_checks.py rerun-when-done --minutes 120 <run id>...` in the
   background (GitHub refuses `--failed` while a run is going). A CODE? job
   gets its log read before anything is said about it.
+  A red `CodeQL` check (code scanning, on develop since #5729 on
+  2026-12-25; `red_checks.py` says "no failed job found") lists its alerts
+  as `github-advanced-security` review comments on the PR. Test-only ones
+  are fixed on the branch like any nit: `java/spring-disabled-csrf-protection`
+  in a MockMvc test chain -> drop `csrf.disable()` and send `.with(csrf())`
+  on the writes (`FacilityLocationRestControllerSecurityTest` does);
+  `js/insecure-randomness` on `Math.random` names in Playwright ->
+  `randomInt` from `node:crypto`. Resolve those threads once CodeQL is
+  green on the fix (2026-12-25: #5617, #5224, #5225, #4684; develop has
+  dozens of both patterns, so the config question went to the user in G).
 - Read the queue before every `wait-ci`, the first included:
   `gh api "repos/<repo>/actions/runs?status=queued&per_page=1" --jq .total_count`.
   Over about 150 queued, skip the wait and go to §7 once every key is
@@ -881,8 +896,11 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
   ledger, and without it the report counted 9 merges where GitHub showed
   57 (2026-12-02, run 20261130-041750).
 - Before `report`, every PR touched in the run has a `decide` after its
-  last `record`; a recorded review without one shows in N. Run
-  `decide` over the run's keys once kicks and carries are done.
+  last `record`; a recorded review without one shows in N. Once kicks and
+  carries are done, `python3 -I <skill>/scripts/undecided.py` lists the
+  run's PRs that need one, by plan step, and `--decide` (background, about
+  15 minutes for 130) decides them; run it after any compaction too
+  (2026-12-25: 173 PRs, 112 of them gate, had none at §7).
 - Then act on what moved during the run, which `decide` shows as N with
   "the head moved after the review":
   - Only base merges landed: run `carry_review.py <n>...`.
