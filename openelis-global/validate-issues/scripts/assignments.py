@@ -54,16 +54,7 @@ TL = """pageInfo{hasNextPage endCursor} nodes{__typename
 TYPES = "itemTypes:[ASSIGNED_EVENT,UNASSIGNED_EVENT,ISSUE_COMMENT,CROSS_REFERENCED_EVENT,CONNECTED_EVENT,REFERENCED_EVENT]"
 ISSUE = "number title state createdAt url body author{login} assignees(first:20){nodes{login}} timelineItems(first:100,%s){%s}" % (TYPES, TL)
 
-ASK = [re.compile(p, re.I) for p in (
-    r"\bassign\b[^.?!\n]{0,40}\b(me|myself)\b",
-    r"\bassigned\s+to\s+me\b",
-    r"\b(can|could|may|might|shall)\s+i\b[^.?!\n]{0,30}\b(work|take|pick|handle|try|attempt|tackle|solve|fix|contribute|grab)\b",
-    r"\bi(?:'d|\s+would|\s+want|\s+wish|\s+am\s+willing|'m\s+willing|\s+am\s+interested|'m\s+interested)\b[^.?!\n]{0,30}"
-    r"\b(work|take|pick|handle|try|attempt|tackle|solve|fix|contribute)\b",
-    r"\b(let\s+me|i\s+will|i'll|i\s+can|i\s+am\s+going\s+to|i'm\s+going\s+to)\s+(work|take|pick|handle|try|attempt|tackle|solve|fix)\b",
-    r"\binterested\s+in\s+(working|taking|picking|contributing|fixing|solving)\b",
-    r"\bi(?:'m|\s+am)\s+(working|taking|picking)\s+(on\s+)?(this|it)\b",
-)]
+from apply import ASK  # noqa: E402  (shared with apply.py's label check)
 
 
 def ts(s):

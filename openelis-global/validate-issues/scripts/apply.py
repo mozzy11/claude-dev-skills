@@ -28,6 +28,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -37,6 +38,22 @@ REPO = CFG["repo"]
 P = CFG["project"]
 LEDGER = os.path.join(CFG["state_home"], "ledger.json")
 CLOSE = {"FIXED": "completed", "OBSOLETE": "not_planned", "INVALID": "not_planned", "DUPLICATE": "duplicate"}
+ASK = [re.compile(p, re.I) for p in (
+    r"\bassign\b[^.?!\n]{0,40}\b(me|myself)\b",
+    r"\bassigned\s+to\s+me\b",
+    r"\b(can|could|may|might|shall)\s+i\b[^.?!\n]{0,30}\b(work|take|pick|handle|try|attempt|tackle|solve|fix|contribute|grab)\b",
+    r"\bi(?:'d|\s+would|\s+want|\s+wish|\s+am\s+willing|'m\s+willing|\s+am\s+interested|'m\s+interested)\b[^.?!\n]{0,30}"
+    r"\b(work|take|pick|handle|try|attempt|tackle|solve|fix|contribute)\b",
+    r"\b(let\s+me|i\s+will|i'll|i\s+can|i\s+am\s+going\s+to|i'm\s+going\s+to)\s+(work|take|pick|handle|try|attempt|tackle|solve|fix)\b",
+    r"\binterested\s+in\s+(working|taking|picking|contributing|fixing|solving)\b",
+    r"\bi(?:'m|\s+am)\s+(working|taking|picking)\s+(on\s+)?(this|it)\b",
+)]
+
+
+def claimed(issue):
+    """Someone asked in the body or a recent comment to take the issue."""
+    texts = [issue.get("body") or ""] + [c.get("body") or "" for c in issue.get("last_comments") or []]
+    return any(p.search(t) for t in texts for p in ASK)
 TODO_KINDS = {"bug", "improvement", "chore", "test", "docs"}
 
 
@@ -143,7 +160,8 @@ def plan(v, issue):
         return "feature", None
     if kind not in TODO_KINDS or v.get("confidence") == "low":
         return "held", None
-    busy = issue["assignees"] or any(r.get("pr") and r["state"] == "OPEN" for r in issue["cross_refs"])
+    busy = (issue["assignees"] or any(r.get("pr") and r["state"] == "OPEN" for r in issue["cross_refs"])
+            or claimed(issue))
     label = bool(v.get("simple")) and not busy and CFG["simple_label"] not in issue["labels"]
     return "project", label
 

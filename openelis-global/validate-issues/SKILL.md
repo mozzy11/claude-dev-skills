@@ -95,7 +95,10 @@ then the same without `--dry-run`. Per issue:
 - VALID bug, improvement, chore, test or docs, high or medium confidence:
   added to project 6 with status **Todo** (an existing status is kept),
   labelled `good first issue` when simple and nobody is on it (no assignee,
-  no open PR), and its valid_comment posted if any.
+  no open PR, no request to take it in the body or comments), and its
+  valid_comment posted if any (2026-12-25: 8 of 9 labels went on issues
+  their authors had already claimed and came off after §4b assigned them;
+  apply.py now checks the claim with assignments.py's patterns).
 - VALID `feature`, anyone's: left open, off the project, no label, no
   comment. An epic is classified by what it delivers (features or
   improvements); an unclassified `epic` or a low-confidence VALID is held.
@@ -125,7 +128,12 @@ with the replies that followed them.
 
 Review every proposed assignment against its text and the replies (2026-12-17
 run):
-- A question about scope, or interest on a condition, is not a request yet.
+- A question about scope, or interest on a condition ("if no one else picks
+  it up"), is not a request yet.
+- A request for one part of a multi-part or tracking issue (one folder, one
+  endpoint, one batch) is declined with that reason: a "Part of #N" PR needs
+  no assignment, and assigning the whole issue would block the rest
+  (2026-12-25: #3885, #3950, #3966).
 - A requester who closed their own PR for the issue has withdrawn.
 - The issue author, or a requester who already agreed, keeps it when they
   claimed it in the thread.
@@ -140,8 +148,9 @@ run):
   re-checked on (2026-12-20: the user asked "did you validte the issues that
   the bugs exist or the imrpovement is necesary ??" after 14 assignments
   made on 2026-12-17 verdicts; the re-check took two calls and all 14 held).
-Set `"assign"` (a login or null) and `"keep": true` in `assignments.json`,
-then run `scripts/assignments.py apply <run-dir> --dry-run` and the same
+Set `"assign"` (a login or null) in `assignments.json`, `"keep": true` only
+to keep a stale assignee (it cancels that issue's unassignment), and
+`"decision"` for a declined request; then run `scripts/assignments.py apply <run-dir> --dry-run` and the same
 without `--dry-run`. apply re-reads the assignees and skips an issue that
 changed since the scan. When it unassigns someone, it posts one comment that
 names the new assignee, or invites anyone to take the issue ("please feel

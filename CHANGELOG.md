@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-25 validate-issues run 20261225-135706 (this session; its opening retro is 109f98f)
+- validate-issues §4 and `scripts/apply.py`: `good first issue` goes only on an issue nobody has claimed in its body or comments; the claim patterns moved from assignments.py into apply.py and both use them. Evidence: 9 labels applied, then 8 removed minutes later once §4b assigned their claimants (#5644, #5648, #5651, #5717, #5728, #5736, #5747, #5760); a replay of the run with the fix labels only #5753.
+- validate-issues §4b: `"keep": true` only keeps a stale assignee. The old line ("Set assign and keep: true") would, read literally, have cancelled the #3337 and #4261 unassignments. `"decision"` is named there too.
+- validate-issues §4b: a request for one part of a multi-part or tracking issue is declined with that reason (#3885 printBarcode folder, #3950 one endpoint's size limit, #3966 one controller batch); "if no one else picks it up" is named as a conditional offer (#5744).
+- Kept: the evidence re-check before assigning caught that develop had moved (4672bcf3ef to c3d34c07f8) and that #5274 touched the controller behind #5644 (edit path only, so it held). No user corrections; permission log empty.
+
 ## 2026-12-25 retro of 13 headless review-pr sessions (#5735 b6db4acf, analyzer-bridge #157 853455d1, #5743 r1-r2 eacbea11 39f15ed2, #5750 r1-r2 14f229df 65a8e86a, #5754 r1-r3 179da945 34ddcf88 fca4e4c2, #5764 r1-r2 b0ffb08f cb03f4cb, #5770 r1-r2 d830ab37 a879b2a0)
 - review-pr §0 Carbon selectors: a `hideLabel` Toggle with empty labelA/labelB has a zero-size label; click `.cds--toggle__switch`. Evidence: #5764 r1 timed out on `label[for^="enabled-"]` (30 s) then succeeded on the switch; r2 timed out on `.cds--toggle label`. Memory project_carbon_tag_toggle_walk_gotchas updated.
 - review-pr spec-run blockers and `claude-work/bin/light-stack-up.sh`: on a light stack the Playwright helpers `psql -d clinlims`, never `clinlims_pr<N>`, so export nothing, run `--no-deps`, judge seeding specs by CI; the script now prints this. Evidence: both #5770 rounds failed `participant-auth.setup.ts` on `No such container: openelisglobal-database` (28 specs did not run in r1). A product follow-up would let the helpers take a DB name.
