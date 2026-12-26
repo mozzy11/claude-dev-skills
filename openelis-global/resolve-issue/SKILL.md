@@ -420,8 +420,10 @@ the Bridge is stopped.
     `claude-work/bin/iso-suite.sh <repo> <sha> <copy> <log> [-Dtest=...]`, never a
     `cd <copy> && mvn` chain (2026-10-15: that chain prompted again). It
     clears the copy itself before and after a run: never `rm -rf` an iso dir
-    by hand (2026-12-18: an `rm -rf iso/be-1766r2 && sed` chain prompted and
-    deleted the shell's cwd). Run the **full** backend suite
+    or the copy dir you pass it by hand (2026-12-18: an `rm -rf iso/be-1766r2
+    && sed` chain prompted and deleted the shell's cwd; 2026-12-25: `rm -rf
+    <scratchpad>/e10/t; JAVA_HOME=... bash iso-suite.sh ...` did both
+    again). Run the **full** backend suite
     on the exact head before the first push of a PR — order-dependent
     failures are real here. A suite-only failure usually means a sibling
     fixture replaced a table the test reads (system_role, site_information,
@@ -437,7 +439,13 @@ the Bridge is stopped.
     Bash tool's `run_in_background` (its exit wakes the session) and go on
     with the next step; never grep its log by hand (2026-10-16: 211 grep
     polls of suite logs in one session while every suite already ran in the
-    background). **A review-response or CI-fix push on an open PR
+    background). A background run's exit is the only signal, so a hang is
+    silent: targeted runs carry `-Dsurefire.timeout=900`, and a run past
+    twice its usual time gets `jstack` of its `surefirebooter` JVM at once,
+    before the turn ends (2026-12-25: a five-test red run, "still going"
+    after 44 minutes, sat 11 hours overnight; the dump showed a
+    REQUIRES_NEW read waiting on its `@Transactional` test's locks, memory
+    `requires-new-in-test-tx-hangs`). **A review-response or CI-fix push on an open PR
     goes out as soon as the targeted tests, their inversion and the live check
     pass**; start the full suite on that head at the same time and treat it as
     part of the merge gate, not the push gate (2026-10-14: "where is the fix
@@ -748,7 +756,9 @@ each of which has bitten:
    `browser_click`, read the toast through a recorder armed before the click
    and the stored row in the next call (2026-11-09: a Site Information save
    awaited in one script hung the MCP for the full 30 minutes; memory
-   `project_playwright_second_context_hang`). Inside that tool `URL`,
+   `project_playwright_second_context_hang`). A `{ timeout }` on the
+   `waitForResponse` does not bound it (2026-12-25: three alert-rule modal
+   saves with 20 to 30 s timeouts each hung the full 600 s). Inside that tool `URL`,
    `require` and `setTimeout` are undefined: hold a route with
    `await page.waitForTimeout(n)` (2026-12-18, OGC-1766: a `setTimeout` in a
    `page.route` handler threw; review-pr already carries this rule). **Changed text goes under a new

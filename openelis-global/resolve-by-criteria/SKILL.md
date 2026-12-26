@@ -299,7 +299,11 @@ For each eligible issue, in order:
   none new" or the new keys (2026-12-21: the JQL had run at 07:27Z, but
   the 08:42Z status did not say so and the user asked "i hope you have
   included all new assinged issues to your que"; 2026-12-19: "also
-  include new issues assigned to me").
+  include new issues assigned to me"). A bare "status" is about the
+  campaign: open with "Today: N done (keys), M remaining", then the current
+  issue (2026-12-24: two replies covered only OGC-1506's suite, with no
+  Jira line, and the user asked "i mean how many isssues done today and how
+  many remaining").
 - `getJiraIssue` again. Skip (log `skipped: state changed`) if the status,
   assignee or parent no longer match the criteria, or if someone else has
   commented that they are on it.
