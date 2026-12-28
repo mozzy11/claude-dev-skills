@@ -33,6 +33,7 @@ REPORTS="$REPO/release-reports"
 RUNS="$REPO/release-test/runs"
 CURRENT="$REPORTS/.current-run"
 BASE_COMPOSE="$REPO/docker-compose.yml"
+LIGHT_COMPOSE="$REPO/docker-compose.light.yml"
 GITHUB_APP_REPO=${OE_RT_GITHUB_APP_REPO:-DIGI-UW/OpenELIS-Global-2}
 GITHUB_DOCKER_REPO=${OE_RT_GITHUB_DOCKER_REPO:-DIGI-UW/openelis-docker}
 TAB=$(printf '\t')
@@ -107,15 +108,26 @@ PY
 # ---------- compose ----------
 override_file() { printf '%s/compose.override.yml' "$(run_dir)"; }
 
+# The light setup leaves out the FHIR server and the analyser Bridge (the
+# deployment's docker-compose.light.yml). A run without the key is full.
+is_light() { [ "$(state_get setup)" = light ] && [ -f "$LIGHT_COMPOSE" ]; }
+
+# left_out <service>: true when the light setup scales this service to zero.
+left_out() {
+  is_light && docker compose --project-directory "$REPO" -f "$BASE_COMPOSE" -f "$LIGHT_COMPOSE" config --format json 2>/dev/null \
+    | python3 -I -c 'import json,sys; s=json.load(sys.stdin)["services"].get(sys.argv[1]) or {}; sys.exit(0 if (s.get("deploy") or {}).get("replicas") == 0 else 1)' "$1"
+}
+
 # compose <tag> <compose args...>: the deployment's own compose file plus the
 # run's override (and the local-fix override once a fix is deployed), under
 # the dedicated project name.
 compose() {
   local tag=$1; shift
+  local light=""; is_light && light="$LIGHT_COMPOSE"
   local lf=""; [ -f "$(run_dir)/compose.local-fix.yml" ] && lf="$(run_dir)/compose.local-fix.yml"
   OE_RT_TAG="$tag" OE_RT_DB_DATA="$(state_get db_data_dir)" \
     docker compose -p "$PROJECT" --project-directory "$REPO" \
-      -f "$BASE_COMPOSE" -f "$(override_file)" ${lf:+-f "$lf"} "$@"
+      -f "$BASE_COMPOSE" ${light:+-f "$light"} -f "$(override_file)" ${lf:+-f "$lf"} "$@"
 }
 
 WAR_IN_IMAGE=${OE_RT_WAR_PATH:-/usr/local/tomcat/webapps/OpenELIS-Global.war}
@@ -169,6 +181,7 @@ rt.sh subcommands (project $PROJECT, repo $REPO)
   config <tag>           validate and save the resolved compose config for <tag>
   pull <tag>             pull the application images for <tag>
   up <tag>               guarded start: db first, wait for it, then the rest
+  setup [light|full]     show or change the setup; light (default) runs no FHIR server and no analyser Bridge
   wait [seconds]         wait for db ready, webapp started, health 200, frontend 200 (exit 4 = still waiting)
   status                 containers, images, digests, state
   verify-running <tag>   assert every pinned container runs <tag> (image id + registry digest) on the run's db dir
@@ -377,6 +390,8 @@ print(f"  database data dir: {db_data}")
 print(f"  services: db={db_service} app={app} fhir={fhir} frontend={frontend} proxy={proxy}")
 print("  pinned images: " + ", ".join(p["repo"] for p in pinned))
 PY
+  if [ -f "$LIGHT_COMPOSE" ]; then state_set setup light; else state_set setup full; warn "no docker-compose.light.yml in $REPO: the run uses the full setup"; fi
+  say "  setup: $(state_get setup) (rt.sh setup full|light)"
   state_log "run initialised"
 }
 
@@ -518,6 +533,21 @@ cmd_up() {
   say "started; now: rt.sh wait"
 }
 
+cmd_setup() {
+  local want=${1:-} have; have=$(state_get setup); have=${have:-full}
+  case "$want" in
+    "") say "setup: $have"; return 0;;
+    light) [ -f "$LIGHT_COMPOSE" ] || die "no docker-compose.light.yml in $REPO";;
+    full) ;;
+    *) die "usage: rt.sh setup [light|full]";;
+  esac
+  state_set setup "$want"
+  state_log "setup $have -> $want"
+  if [ -z "$(state_get current_tag)" ] || [ -z "$(cid app)" ]; then say "setup: $want (applies at the next up)"; return 0; fi
+  compose "$(current_tag)" up -d || die "compose up failed"
+  say "setup: $want applied to the running stack; now: rt.sh wait"
+}
+
 cmd_wait() {
   local cap=${1:-540} t=0 app dir; dir=$(run_dir); app=$(svc app)
   wait_db 120 || return 4
@@ -539,7 +569,7 @@ cmd_wait() {
       h=$(curl -sk -m 10 -o /tmp/oe-rt-health.$$ -w '%{http_code}' https://localhost/api/OpenELIS-Global/health 2>/dev/null); hb=$(cat /tmp/oe-rt-health.$$ 2>/dev/null); rm -f /tmp/oe-rt-health.$$
       f=$(curl -sk -m 10 -o /dev/null -w '%{http_code}' https://localhost/ 2>/dev/null)
       if [ "$h" = 200 ] && printf '%s' "$hb" | grep -q UP && [ "$f" = 200 ]; then
-        local fh; fh=$(curl -sk -m 10 -o /dev/null -w '%{http_code}' http://localhost:8081/fhir/metadata 2>/dev/null)
+        local fh="off (light setup)"; is_light || fh=$(curl -sk -m 10 -o /dev/null -w '%{http_code}' http://localhost:8081/fhir/metadata 2>/dev/null)
         say "ready after ${t}s: health=$h ($hb) frontend=$f fhir-metadata=$fh"
         say "tomcat: $(printf '%s' "$log" | grep -o 'Server startup in .*' | tail -1)"
         state_log "wait: application healthy (health $h, frontend $f, fhir $fh)"; return 0
@@ -553,6 +583,7 @@ cmd_wait() {
 
 cmd_status() {
   local dir; dir=$(run_dir)
+  cmd_setup
   say "run $(run_id) phase $(state_get phase) release=$(state_get release_tag) develop=$(state_get develop_tag) current=$(current_tag)"
   local lf; lf=$(state_get local_fix); [ -n "$lf" ] && [ "$lf" != "{}" ] && say "  local fix overrides: $lf"
   dock 30 docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '  {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' || true
@@ -566,6 +597,7 @@ cmd_verify_running() {
   local out="$dir/env/running-$tag.txt"; : > "$out"
   while IFS="$TAB" read -r service repo; do
     local c; c=$(compose "$tag" ps -q "$service" 2>/dev/null | head -1)
+    if [ -z "$c" ] && left_out "$service"; then say "  $service: left out by the light setup" | tee -a "$out"; continue; fi
     if [ -z "$c" ]; then say "  $service: NOT RUNNING" | tee -a "$out"; rc=1; continue; fi
     local cimg iid eid digests
     cimg=$(docker inspect -f '{{.Config.Image}}' "$c"); iid=$(docker inspect -f '{{.Image}}' "$c")
@@ -978,6 +1010,7 @@ case "${1:-help}" in
   config) shift; cmd_config "$@";;
   pull) shift; cmd_pull "$@";;
   up) shift; cmd_up "$@";;
+  setup) shift; cmd_setup "$@";;
   wait) shift; cmd_wait "$@";;
   status) cmd_status;;
   verify-running) shift; cmd_verify_running "$@";;

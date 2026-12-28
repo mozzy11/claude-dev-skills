@@ -310,6 +310,9 @@ reason, and the final message names that count.
    above 150 (2026-12-24: 175 to 195 for hours, 69 of 85 approved PRs
    never kicked): stop it before §7 and list the unkicked keys in the
    report, as the next run's first kicks.
+   Every walk runs on the light setup (review-pr, "Light stack by
+   default"); walk the PRs that need the FHIR server or the Bridge together,
+   so the full setup is up once and briefly.
    Batch walks (several PRs merged on one light stack): build the batch ref
    with `<skill>/scripts/build_batch.sh <ref name> <pr>...` (merge-tree on
    upstream/develop, no checkout; a PR it reports as CONFLICT goes to its

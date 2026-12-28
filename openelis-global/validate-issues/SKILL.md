@@ -80,8 +80,9 @@ with its evidence and comment, then:
   to get it on the board. Classify core team issues with the same care.
   (2026-12-17: kinds guessed from titles put 15 core features on Todo; the
   user asked for "no new feature" and they were taken off.)
-- UNSURE: settle it live on the dev stack when a short check can (memory hub
-  `hub_walks`; one browser call per block), then change the verdict.
+- UNSURE: settle it live on the light dev stack (`scripts/dev-stack up --setup
+  light`; full only for a FHIR, Bridge or analyzer issue) when a short check
+  can (memory hub `hub_walks`; one browser call per block), then change the verdict.
   Otherwise it stays open, off the project, and goes in the report.
 Write your changes back into the verdict file; issues still in doubt go in
 `--hold`.

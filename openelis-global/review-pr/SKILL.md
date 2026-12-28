@@ -680,6 +680,18 @@ Run these before reading logic:
     real import from a remote FHIR server on the light stack: recipe in
     memory `incoming-order-walk-recipe` (UUID ids, owner fixed at boot,
     HAPI memory, letters-only names; #5042 lost four reboots to these).
+- **Light stack by default, always** (user, 2026-12-28: "we dont spin up
+  unwanted containers unless needed"; first asked 2026-12-09). Start the dev
+  stack only with `scripts/dev-stack up --setup light` (database, webapp,
+  front end, proxy); a bare `dev-stack up` starts the full stack.
+  - Reuse a running stack first; never start a second one beside it when it
+    can serve the test.
+  - Go full (`--setup full`) only when the change or the walk needs the FHIR
+    server, the Analyzer Bridge or the analyzer simulator: electronic orders,
+    referrals, EQA exchange, shipments, client registry, analyzers. Say which
+    one in the status line, and run `up --setup light` again when that part
+    is done.
+  - A stack another live session is using stays as it is; ask it first.
 - **The served WAR must match the head.** Compare the WAR's time with the
   head's last amend (`git reflog`); if older, redeploy per memory
   `project-dev-stack-redeploy-without-mkcert` (`mvn clean` breaks the
@@ -751,20 +763,16 @@ Run these before reading logic:
   ```bash
   N=<pr-number>
   git fetch upstream "+pull/$N/head:pr-$N"
-  W="$(dirname "$PWD")/OpenELIS-pr-$N"
+  W=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/pr$N
   git worktree add "$W" "pr-$N"
   mvn -f "$W/pom.xml" clean install -DskipTests -Dmaven.test.skip=true
-  # Take over the shared dev stack from the worktree: same project name, so the
-  # fixed-name containers are recreated with THIS tree's WAR and frontend/src.
+  # One extra webapp beside the shared stack: cloned database, host Vite.
+  # With no shared stack running, first: scripts/dev-stack up --setup light
   # Absolute paths only, never `cd` (a cd chain prompts; 2026-10-13 log).
-  docker compose -p openelis-global-2 --project-directory "$W" \
-    -f "$W/dev.docker-compose.yml" up -d \
-    --force-recreate oe.openelis.org frontend.openelis.org
+  /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/bin/light-stack-up.sh "$N"
   ```
 
-  `docker compose ls` shows the project name if it differs; it defaults to
-  the lower-cased directory name of the main checkout. Restart the proxy
-  service, then confirm the served build via
+  Confirm the served build via
   `WEB-INF/classes/build.properties` and, for anything the PR removes,
   `unzip -l target/*.war | grep <Class>`. The recreated front-end container
   may 500 on `/src/index.jsx` because the dev image's `node_modules` lag
@@ -773,9 +781,8 @@ Run these before reading logic:
   `npm install --no-save <dep>` the same way. After that, never recreate the
   front-end container again for a WAR change. If a long-lived volume trips an `onFail="HALT"` data gate,
   recreate the volume before concluding the PR is broken. When the review
-  is done, recreate the stack from the main checkout and remove the worktree
-  (`git worktree remove`), so the next session finds develop deployed and
-  the disk clean.
+  is done, run `teardown-light-stack.sh <N>` and then `git worktree prune`,
+  so the shared stack still serves develop and the disk is clean.
 - **Then test it, carefully, function by function.**
   - **Build two inventories from the effective diff before clicking
     anything**, and write them into the review notes as checklists: the

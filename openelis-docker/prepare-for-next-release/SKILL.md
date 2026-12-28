@@ -66,9 +66,28 @@ If Playwright MCP is unavailable, the affected tests are BLOCKED, not passed.
   (a checksum-free copy of `configs/configuration`, mounted over the
   repository's; `references/configuration-metadata.md` step 1).
 - Dev server for post-upgrade application fixes: the shared dev stack of the
-  application checkout (`scripts/dev-stack up`, see its `docs/dev_setup.md`).
+  application checkout (`scripts/dev-stack up --setup light`, see its
+  `docs/dev_setup.md`; full only for a FHIR, Bridge or analyzer fix).
 - Session hygiene helpers (host conventions): `claude-work/bin/session-track.sh`
   for scratch dirs, `session-retro` skill at the end.
+
+## Light setup by default
+
+User, 2026-12-28: never spin up containers that are not needed; production
+setups included. `$RT init` sets the run to light: the deployment's own
+`docker-compose.light.yml` leaves out the FHIR server and the analyser Bridge.
+
+- `$RT setup full` starts them, `$RT setup light` removes them again; both
+  apply to the running stack and are followed by `$RT wait`. `$RT setup` alone
+  prints the current one.
+- Go full only for the parts that need them, then straight back to light:
+  (a) Phase 3, to create the records that pass through the FHIR server or the
+  Bridge (electronic order, referral, analyzer result); (b) Phase 9, to check
+  those records and flows on develop, which also proves both services start
+  on the upgraded data. These two parts are never skipped: without them the
+  report cannot call FHIR or analyzers ready.
+- On light, 3.3.0 images log a NullPointerException from the FHIR transform on
+  every save while the save succeeds: known on that release, not a finding.
 
 ## Phase 0: environment inspection and resume
 

@@ -321,8 +321,11 @@ For each eligible issue, in order:
 
 - Sync: `git fetch upstream && git reset --hard upstream/develop`, then
   `mvn clean install -DskipTests -Dmaven.test.skip=true`, then
-  `docker compose -f dev.docker-compose.yml up -d --force-recreate` for the
-  webapp (and restart the proxy). Confirm the served build via
+  `claude-work/bin/devstack-compose.py <repo> up -d --no-deps
+  --force-recreate oe.openelis.org` (and restart the proxy). With no stack
+  running, start the light one: `scripts/dev-stack up --setup light`; full
+  only for a ticket that needs the FHIR server, the Bridge or the simulator
+  (rule in resolve-issue, "Light stack by default"). Confirm the served build via
   `WEB-INF/classes/build.properties`, not by trusting the restart. If a
   long-lived volume trips an `onFail="HALT"` data gate, recreate the volume
   before concluding anything.

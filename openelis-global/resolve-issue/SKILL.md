@@ -483,6 +483,18 @@ the Bridge is stopped.
     `df -h /System/Volumes/Data`; below 10 GB, delete the isolated copy's
     `target/` and old suite logs first. A full disk stops every tool, even the
     shell (2026-10-12).
+  - **Light stack by default, always** (user, 2026-12-28: "we dont spin up
+    unwanted containers unless needed"; first asked 2026-12-09). Start the dev
+    stack only with `scripts/dev-stack up --setup light` (database, webapp,
+    front end, proxy); a bare `dev-stack up` starts the full stack.
+    - Reuse a running stack first; never start a second one beside it when it
+      can serve the test.
+    - Go full (`--setup full`) only when the change or the walk needs the FHIR
+      server, the Analyzer Bridge or the analyzer simulator: electronic orders,
+      referrals, EQA exchange, shipments, client registry, analyzers. Say which
+      one in the status line, and run `up --setup light` again when that part
+      is done.
+    - A stack another live session is using stays as it is; ask it first.
   - Docker memory: when a stack you need does not fit, never wait on another
     session or for a go-ahead. In the same turn, remove stopped containers
     and images that no running stack uses, go light, and if still short raise
@@ -493,10 +505,9 @@ the Bridge is stopped.
     "sorry youre waititng for what ??" and "find a way to test this and
     move"; the 10 GB setting outlived the session and the host could not open
     Chrome the next day.)
-  - Live-test on `dev.docker-compose.yml` (never build.docker-compose.yml).
-    After `mvn clean install`, `docker restart` fails on the stale WAR mount —
-    use `docker compose up -d --force-recreate <webapp-service>` and restart
-    the proxy. On a `scripts/dev-stack` stack use
+  - Live-test on the `scripts/dev-stack` stack (never build.docker-compose.yml).
+    After `mvn clean install`, `docker restart` fails on the stale WAR mount:
+    recreate only the webapp, then restart the proxy, with
     `claude-work/bin/devstack-compose.py <repo> up -d --no-deps
     --force-recreate oe.openelis.org` (dev-stack's own project, files and
     env; plain compose fails on DEV_STACK_PROJECT, and `dev-stack env`
@@ -672,8 +683,8 @@ each of which has bitten:
    the Collect re-save was found in the walk, but duplicate rejection notes
    and an unsavable resampled order were found only by the reviewer, #4731).
 1. **Deploy the exact code you will push.** `mvn clean install -DskipTests
-   -Dmaven.test.skip=true`, `docker compose -f dev.docker-compose.yml up -d
-   --force-recreate` for the webapp, restart the proxy, then read
+   -Dmaven.test.skip=true`, recreate only the webapp on the light stack
+   (`devstack-compose.py`, §3 environment notes), restart the proxy, then read
    `WEB-INF/classes/build.properties` (and `unzip -l target/*.war | grep
    <Class>` for anything you removed) to prove the served build is yours.
 2. **UI, via the Playwright MCP: every changed surface and every changed

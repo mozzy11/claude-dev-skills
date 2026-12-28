@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-28 157f6082 (third user instruction: light stack by default)
+- resolve-issue, review-pr: rule "Light stack by default, always"; resolve-by-criteria, review-all-prs and validate-issues point at it. Evidence: the user, "i had emphasized that the skills should by default use a light version"; it lived only in memory, no skill said it, and a bare `dev-stack up` starts the full stack.
+- prepare-for-next-release: runs start on the deployment's docker-compose.light.yml; new `rt.sh setup light|full`; full is used only for the FHIR and analyzer parts of phases 3 and 9, which stay mandatory. Runs created before this keep the full setup.
+- Steps naming `dev.docker-compose.yml`, which develop no longer has, now recreate only the webapp.
+- `claude-work/bin/devstack-compose.py` keeps the recorded setup (it always assumed full); `light-stack-up.sh` copies the empty FHIR store address, so a PR webapp beside a light stack does not call a missing server.
+
 ## 2026-12-28 157f6082 (second user instruction)
 - reply-openelis-talk §5 and example: replies aim for 80 to 150 words, at most 200 (was 150 to 300, up to 350), in a more conversational voice. Evidence: the user, "make it more human like", "nit too much text". Fact checks and the hand-over are unchanged.
 - review-pr §5: one line on voice (contractions, no report language).
