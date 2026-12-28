@@ -968,6 +968,10 @@ def _check_body(path: str, live: dict, cfg: dict) -> str:
         r"\bclaude\b|generated (by|with)|co-authored-by", body, re.I
     ):
         die("refused: a review of someone else's PR carries no AI attribution")
+    checker = Path(__file__).resolve().parents[2] / "review-pr" / "scripts" / "check_review.py"
+    p = subprocess.run([sys.executable, "-I", str(checker), path], capture_output=True, text=True)
+    if p.returncode != 0:
+        die((p.stderr or p.stdout).strip())
     return body
 
 

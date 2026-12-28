@@ -8,7 +8,7 @@ claude-work/bin/pr-shot.sh also uses (config.json screenshots.host_repo, .branch
 one commit, and the markdown pins each image to that commit, so a link never
 changes or breaks, unlike a branch URL whose file a later upload replaces.
 
-  pr_screens.py <pr> --shot <image> "<caption>" [--shot ...] [--out <file>] [--dry-run]
+  pr_screens.py <pr> --shot <image> "<Screen>: <what it shows>" [--shot ...] [--out <file>] [--dry-run]
   pr_screens.py --check     # upload a 1-pixel PNG to <folder>/_selftest/ and confirm it is served
 
 User, 2026-12-24: "attach screen shots where there are ui changes or new screen
@@ -63,6 +63,11 @@ def caption_problem(caption: str) -> str | None:
         return "contains an em or en dash (the review body check refuses it)"
     if re.search(r"[\[\]()]", caption):
         return "contains brackets, which break the image markdown"
+    screen, sep, shows = caption.partition(":")
+    if not (sep and re.search(r"[A-Za-z]", screen) and shows.strip()):
+        return 'does not name the screen; write "<Screen>: <what it shows>", e.g. "Login page: error after a wrong password"'
+    if re.match(r"\s*(before|after|screen ?shot|image|picture|figure)\b[\s\d]*(,|$)", screen, re.I):
+        return 'does not start with the screen\'s name; write e.g. "Add Order, before: no warning"'
     return None
 
 
@@ -150,7 +155,7 @@ def served(url: str, tries: int = 6) -> str | None:
 
 
 def markdown(host: str, commit: str, items: list[dict]) -> str:
-    return "\n".join(f"{it['caption']}\n\n![{it['caption']}]({raw_url(host, commit, it['path'])})\n" for it in items)
+    return "\n".join(f"**{it['caption']}**\n\n![{it['caption']}]({raw_url(host, commit, it['path'])})\n" for it in items)
 
 
 def tiny_png() -> bytes:

@@ -959,7 +959,7 @@ mock agreed with you. Fix the code, then fix the test.
     run rather than quoting it.
 
   **Screenshots**
-  - Only for a visible change (rule below): one caption line, then the image.
+  - Only for a visible change (rule below): one label line (screen and what it shows), then the image.
 
   **Notes**
   - Only if needed: assumptions the reviewer may overrule, follow-ups,
@@ -976,16 +976,18 @@ mock agreed with you. Fix the code, then fix the test.
   - What to capture: a changed view before (develop, from the reproduce
     round) and after; a new screen, modal or state once each; a new message
     or validation at the moment it shows (wait for its text, then capture:
-    toasts vanish in seconds). Two to six images, each under a one-line
-    caption saying what to look at.
+    toasts vanish in seconds). Two to six images, each under a visible bold
+    label `<Screen>: <what it shows>`, with the screen's name in the app
+    (user, 2026-12-28): "Login page: error after a wrong password", "Add
+    Order, before: no warning when the sample type is missing".
   - How: 1440x900 viewport, cropped to what changed (an element screenshot,
     or a `clip` that leaves out the side nav). Playwright MCP and run_code
     paths go under `<repo>/.playwright-mcp/<ticket>/`; move the files to
     `claude-work/run/<ticket>-shots/`, name them
     `<n>-<before|after>-<what it shows>.png`, and run
-    `claude-work/bin/pr-shot.sh <TICKET> <files>`. It uploads them to the
+    `claude-work/bin/pr-shot.sh <TICKET> "<file>=<Screen>: <what it shows>" ...`. It uploads them to the
     public repo mozzy11/oe-pr-screenshots (no workflows; a release on the
-    fork would run its CI) and prints the `![caption](url)` lines to paste.
+    fork would run its CI) and prints each label and image to paste.
     Check one URL answers 200 image/png before the body goes up.
   - Only dev-stack test data: no real patient data, credentials or tokens
     in view. Delete walk rows that an earlier build wrote and the final code

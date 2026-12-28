@@ -367,14 +367,16 @@ reason, and the final message names that count.
    walk, screenshot each new screen (its main view, plus each new modal or
    empty state the walk opens) and each changed screen in the state the
    PR changes; for a changed screen add the same view on develop from the
-   default dev stack (read only) when it serves develop, captioned as
-   before and after. Scope each shot to the changed element or the
+   default dev stack (read only) when it serves develop, labelled
+   before and after. Label each as review-pr §5 says, `<Screen>: <what it
+   shows>` ("Login page: error after a wrong password"); the script
+   refuses a label without a screen name. Scope each shot to the changed element or the
    viewport (`browser_take_screenshot` with `ref` and `element`), never a
    full page of a long table, with walk data only: no `.env` credential,
    token or typed password in view. Move the PNGs from where the MCP put
    them (review-pr §3) to `runs/<id>/screens/pr<N>/` before the teardown
    below. When you write the approval draft (step 5), host them:
-   `python3 -I <skill>/scripts/pr_screens.py <n> --shot <png> "<caption>" [--shot ...] --out <run dir>/screens/pr<N>/embed.md`.
+   `python3 -I <skill>/scripts/pr_screens.py <n> --shot <png> "<Screen>: <what it shows>" [--shot ...] --out <run dir>/screens/pr<N>/embed.md`.
    GitHub has no upload API for comments, so it commits them under
    `reviews/pr<N>/` of the public repo `mozzy11/oe-pr-screenshots` (no
    workflows; resolve-issue's `pr-shot.sh` uses it too), checks that each
@@ -464,10 +466,12 @@ reason, and the final message names that count.
 
 ### 2b. Carrying out the decision
 
-- **approve**: write the body per review-pr §5 (a colleague's voice, what
-  you verified first) to the review draft file, then
+- **approve**: write the body per review-pr §5 (a colleague's voice, 60 to
+  120 words, labelled screenshots) to the review draft file, then
   `prs.py review <key> --event approve --body-file <file> --sha <head>`.
-  It does nothing if you already approved this head. It refuses a body with
+  It does nothing if you already approved this head. It refuses a body over
+  review-pr's word limit (`check_review.py`; shorten it, never split it into
+  two posts), one with
   an em or en dash, or with any AI attribution on someone else's PR, and
   a UI change on a valid issue whose body embeds no screenshot (§2a step 3).
 - **request-changes**: post with inline comments per review-pr §4 and §5
