@@ -34,12 +34,35 @@ class PathsTest(unittest.TestCase):
         self.assertIn(str(d), (self.home / "paths.json").read_text())
         self.assertEqual(self.run_paths("work")[1], str(d.parent / "claude-work"))
 
-    def test_several_clones_need_a_choice(self):
+    def real_clone(self, rel, branch, when, detach=False):
+        d = self.home / rel
+        env = {**os.environ, "GIT_COMMITTER_DATE": f"{when} +0000", "GIT_AUTHOR_DATE": f"{when} +0000",
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+        for args in (["init", "-q", "-b", branch, str(d)],
+                     ["-C", str(d), "remote", "add", "upstream", "https://github.com/DIGI-UW/OpenELIS-Global-2.git"],
+                     ["-C", str(d), "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "--allow-empty", "-m", "x"],
+                     ["-C", str(d), "update-ref", "refs/remotes/upstream/develop", "HEAD"],
+                     *([["-C", str(d), "checkout", "-q", "--detach"]] if detach else [])):
+            subprocess.run(["git", *args], check=True, env=env, capture_output=True)
+        return d
+
+    def test_several_clones_pick_the_newest_on_the_default_branch(self):
+        self.real_clone("a-old", "develop", 1700000000)
+        best = self.real_clone("b-new", "develop", 1750000000)
+        self.real_clone("c-feature", "feat/x", 1790000000)
+        rc, out, err = self.run_paths("app")
+        self.assertEqual((rc, out), (0, str(best)))
+        self.assertIn("3 OpenELIS-Global-2 clones", err)
+        self.assertEqual(self.run_paths("app")[1:], (str(best), ""), "saved, so a run never changes folder")
+
+    def test_detached_head_on_develop_counts_as_the_default_branch(self):
+        self.real_clone("feature", "feat/x", 1790000000)
+        best = self.real_clone("main", "develop", 1750000000, detach=True)
+        self.assertEqual(self.run_paths("app")[1], str(best))
+
+    def test_saved_choice_and_environment_win(self):
         a = self.clone("a", "https://github.com/DIGI-UW/openelis-docker.git")
         b = self.clone("b", "https://github.com/me/openelis-docker")
-        rc, out, err = self.run_paths("docker")
-        self.assertEqual((rc, out), (3, ""))
-        self.assertIn("save docker=", err)
         self.assertEqual(self.run_paths("docker", cwd=b)[1], str(b))
         self.run_paths("save", f"docker={a}")
         self.assertEqual(self.run_paths("docker", cwd=b)[1], str(a))
@@ -48,7 +71,7 @@ class PathsTest(unittest.TestCase):
     def test_no_clone_says_what_to_do(self):
         rc, _, err = self.run_paths("app")
         self.assertEqual(rc, 3)
-        self.assertIn("clone https://github.com/DIGI-UW/OpenELIS-Global-2.git", err)
+        self.assertIn("git clone https://github.com/DIGI-UW/OpenELIS-Global-2.git", err)
 
     def test_nearest_claude_work_above_the_checkout(self):
         self.clone("oe/develop/app", "https://github.com/me/OpenELIS-Global-2.git")

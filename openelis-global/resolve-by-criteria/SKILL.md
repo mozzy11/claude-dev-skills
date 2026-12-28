@@ -19,8 +19,9 @@ openelis-docker checkout), `<work>` (run state, logs and helpers; written
 `claude-work/` below) and `<skills>` (this skills repository) are folders on
 this machine. Print them once with
 `python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
-in full in every command. If it lists several clones, save the main one on
-`develop` as it says. When a helper named under `claude-work/bin` is not on this
+in full in every command. Never ask the user which folder: of several clones it
+picks the one on the default branch with the newest commit. If there is none,
+run the clone command it prints and continue. When a helper named under `claude-work/bin` is not on this
 machine, do its step with plain commands.
 
 This skill **composes** `resolve-issue` (per-issue work) and `review-pr`

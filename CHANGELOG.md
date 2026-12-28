@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-28 157f6082 (fifth user instruction: never ask, pick the clone)
+- `shared/paths.py` never stops on several clones: it takes the one on the default branch, then the newest commit, and saves it; with none, the skill runs the printed clone command itself. Evidence: the user, "never ask a user anything", "use the one on the default branch and which is updated".
+- prepare-for-next-release states the never-ask rule in full; its safety-rules.md said "stop and ask", now "stop and report".
+
 ## 2026-12-28 157f6082 (fourth user instruction: skills anyone can clone)
 - New `shared/paths.py` finds the OpenELIS-Global-2 and openelis-docker clones by git remote (environment variable, saved choice, current directory, home folder search) and the work folder; `install.sh` prints them. Choices sit in `paths.local.json`, ignored by git. Every skill, script and config now uses it instead of the author's folders. Evidence: the user, "make the skills reusable in case anyone else decides to clone".
 - Checked against the previous commit: every script resolves the same paths on the author's machine. One old fault fixed: `rt.sh` started from the application checkout took that as the repository under test.

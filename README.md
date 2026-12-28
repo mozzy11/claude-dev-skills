@@ -42,7 +42,9 @@ effect at once. It replaces existing links and leaves real folders alone.
 
 No skill carries a fixed path. `shared/paths.py` finds your OpenELIS-Global-2
 and openelis-docker clones by their git remote, wherever they are in your home
-folder, and `install.sh` prints what it found. To choose a folder yourself:
+folder, and `install.sh` prints what it found. Nothing is asked: with several
+clones it takes the one on the default branch with the newest commit. To use
+another one:
 
 ```bash
 python3 shared/paths.py save app=~/code/OpenELIS-Global-2 docker=~/code/openelis-docker

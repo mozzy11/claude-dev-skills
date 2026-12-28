@@ -12,8 +12,9 @@ openelis-docker checkout), `<work>` (run state, logs and helpers; written
 `claude-work/` below) and `<skills>` (this skills repository) are folders on
 this machine. Print them once with
 `python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
-in full in every command. If it lists several clones, save the main one on
-`develop` as it says. When a helper named under `claude-work/bin` is not on this
+in full in every command. Never ask the user which folder: of several clones it
+picks the one on the default branch with the newest commit. If there is none,
+run the clone command it prints and continue. When a helper named under `claude-work/bin` is not on this
 machine, do its step with plain commands.
 
 **Every task, not only Jira tickets.** A brief, a bug report or a one-line request
@@ -503,7 +504,8 @@ the Bridge is stopped.
       referrals, EQA exchange, shipments, client registry, analyzers. Say which
       one in the status line, and run `up --setup light` again when that part
       is done.
-    - A stack another live session is using stays as it is; ask it first.
+    - A stack another live session is using stays as it is; message that
+    session (`SendMessage`), never the user.
   - Docker memory: when a stack you need does not fit, never wait on another
     session or for a go-ahead. In the same turn, remove stopped containers
     and images that no running stack uses, go light, and if still short raise

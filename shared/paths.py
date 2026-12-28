@@ -12,13 +12,15 @@
 
 Each is looked up in this order: the environment variable, the saved choice, the
 checkout the current directory is in, then a search of the home folder for a
-clone whose remote is that repository. A single hit is saved. With several, or
-none, it exits 3 and says what to run. work falls back to the nearest
+clone whose remote is that repository. It never asks: of several clones it takes
+the one on the default branch, then the one with the newest commit, says so on
+stderr and saves it. With none it exits 3 and prints the clone command. work falls back to the nearest
 claude-work folder beside or above the app checkout, else <app's parent>/claude-work.
 """
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,6 +30,7 @@ REPOS = {"app": ("OpenELIS-Global-2", "OE_APP_REPO"), "docker": ("openelis-docke
 NAMES = ("app", "docker", "work", "skills")
 SKIP = {"node_modules", "target", "Library", "Applications", "Pictures", "Music", "Movies", "claude-work"}
 DEPTH = 7
+DEFAULTS = ("develop", "main", "master")
 
 
 class NotFound(Exception):
@@ -70,6 +73,27 @@ def search(repo):
     return sorted(hits)
 
 
+def git(folder, *args):
+    r = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def rank(folder):
+    """(on the default branch, commit time, last fetch): the highest is the best clone to use.
+    A detached HEAD that a remote's default branch contains counts as on it."""
+    refs = (git(folder, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes") or "").split()
+    default = next((d for d in DEFAULTS if any(r.partition("/")[2] == d for r in refs)), None)
+    branch = git(folder, "symbolic-ref", "-q", "--short", "HEAD")
+    if branch:
+        on_default = branch == default if default else branch in DEFAULTS
+    else:
+        on_default = any(git(folder, "merge-base", "--is-ancestor", "HEAD", r) is not None
+                         for r in refs if default and r.partition("/")[2] == default)
+    fetched = Path(folder) / ".git" / "FETCH_HEAD"
+    return (on_default, int(git(folder, "log", "-1", "--format=%ct") or 0),
+            fetched.stat().st_mtime if fetched.exists() else 0)
+
+
 def checkout(name):
     repo, var = REPOS[name]
     if os.environ.get(var):
@@ -85,13 +109,13 @@ def checkout(name):
         if is_clone(folder, repo) and "claude-work" not in folder.parts:
             return folder
     hits = search(repo)
-    if len(hits) == 1:
-        save(name, hits[0])
-        return hits[0]
-    fix = f"python3 -I {Path(__file__).resolve()} save {name}=<path>"
     if hits:
-        raise NotFound(f"several {repo} clones; save the one to use with `{fix}`:\n  " + "\n  ".join(map(str, hits)))
-    raise NotFound(f"no {repo} clone found; clone https://github.com/DIGI-UW/{repo}.git, or name it with `{fix}`")
+        best = max(hits, key=rank) if len(hits) > 1 else hits[0]
+        if len(hits) > 1:
+            print(f"{name}: {len(hits)} {repo} clones, using {best} (default branch, newest commit)", file=sys.stderr)
+        save(name, best)
+        return best
+    raise NotFound(f"no {repo} clone found; run: git clone https://github.com/DIGI-UW/{repo}.git {Path.home() / repo}")
 
 
 def find(name):

@@ -13,7 +13,8 @@ deployment loads, fixes what it finds in the source with tests and a pull
 request (migration fixes re-verified on this stack, post-upgrade bugs on the
 dev server), and writes a detailed report.
 
-Run it **autonomously**: no questions, no permission prompts. The two things
+Run it **100% autonomously: never ask the user anything**, no questions, no
+permission prompts. The two things
 that stop the run are a non-isolated environment (`preflight` says the
 database is not local) and an unsafe Docker host (daemon hanging, another
 OpenELIS stack that cannot be stopped). Everything else is decided here and
@@ -42,8 +43,9 @@ openelis-docker checkout), `<work>` (run state, logs and helpers; written
 `claude-work/` below) and `<skills>` (this skills repository) are folders on
 this machine. Print them once with
 `python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
-in full in every command. If it lists several clones, save the main one on
-`develop` as it says. When a helper named under `claude-work/bin` is not on this
+in full in every command. Never ask the user which folder: of several clones it
+picks the one on the default branch with the newest commit. If there is none,
+run the clone command it prints and continue. When a helper named under `claude-work/bin` is not on this
 machine, do its step with plain commands.
 
 - Repository under test: `<docker>`, for example `~/projects/openelis-docker`
