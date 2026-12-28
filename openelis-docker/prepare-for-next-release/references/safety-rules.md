@@ -19,7 +19,8 @@ ones it can; the rest are yours.
   written, moved or deleted.
 - Production guard: `rt.sh preflight` prints `ISOLATED LOCAL ENVIRONMENT`. If
   it says NO (a datasource host that is not a compose service, or a database
-  directory outside the repository), stop and report; never ask.
+  directory outside the repository), stop: nothing there is changed
+  without the user's yes (SKILL.md, "changing a remote server").
 - Docker Desktop on this host has about 7.6 GiB for all containers and a
   release stack needs about 4 GiB. Never run it next to another OpenELIS
   stack or a testcontainers suite; `preflight` shows what else is running.

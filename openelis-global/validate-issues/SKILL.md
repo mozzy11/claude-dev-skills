@@ -39,6 +39,15 @@ picks the one on the default branch with the newest commit. If there is none,
 run the clone command it prints and continue. When a helper named under `claude-work/bin` is not on this
 machine, do its step with plain commands.
 
+**The one thing to ask about: changing a remote server** (user, 2026-12-28).
+Before any change to a remote test server or a remote database server (deploy,
+restart, configuration, or data and schema writes over SSH, SQL or its API),
+ask the user and wait for a yes. Finish everything else first, then ask in one
+plain message: which server, what changes, how to undo it. An older yes does not
+cover a new change. In a headless run, leave the change undone and report it.
+Reading from a remote server needs no question; neither do the local stacks and
+databases, GitHub, Jira, or a merge whose CI deploys by itself.
+
 - Config: `config.json` next to this file (repo, project 6, status name,
   label, core team, batch size, state home).
 - State: `claude-work/validate-issues/` holds `ledger.json` (one entry per

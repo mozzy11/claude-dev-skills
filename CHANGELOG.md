@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-28 157f6082 (sixth user instruction: one exception to never-ask)
+- The seven skills that run code or touch servers: ask before changing a remote test server or remote database server, and only then. Reads, local stacks, GitHub, Jira and CI deploys after a merge need no question; a headless run leaves the change undone. Evidence: the user, "only ask if we are makong changes to a remote test sever or db sever".
+
 ## 2026-12-28 157f6082 (fifth user instruction: never ask, pick the clone)
 - `shared/paths.py` never stops on several clones: it takes the one on the default branch, then the newest commit, and saves it; with none, the skill runs the printed clone command itself. Evidence: the user, "never ask a user anything", "use the one on the default branch and which is updated".
 - prepare-for-next-release states the never-ask rule in full; its safety-rules.md said "stop and ask", now "stop and report".
