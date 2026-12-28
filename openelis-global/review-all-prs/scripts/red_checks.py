@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 REPO = "DIGI-UW/OpenELIS-Global-2"
 INFRA = re.compile(
@@ -33,8 +34,10 @@ SIGNAL = re.compile(r"\[ERROR\]|##\[error\]|FAIL|Tests run:.*Failures: [1-9]|Ass
 # A test that failed outranks every INFRA phrase: a 3800-test log always holds a
 # "timed out" or a download warning somewhere (2026-12-15: #5516's Backend shard 1
 # failed DBOrderPersisterMergedPatientTest and was called INFRA).
-TEST_FAIL = re.compile(r"There are test failures|<<< (?:FAILURE|ERROR)!|Tests:\s+\d+ failed")
-TEST_LINE = re.compile(r"\[ERROR\]\s{2,}\S+\.\S+:\d+|<<< (?:FAILURE|ERROR)!|Tests:\s+\d+ failed")
+# Playwright ends with "  2 failed" and numbers each failure "  1) [core-app] › path.spec.ts"
+# (2026-12-28: #5652's own two failing specs were called INFRA).
+TEST_FAIL = re.compile(r"There are test failures|<<< (?:FAILURE|ERROR)!|Tests:\s+\d+ failed|Z\s+\d+ failed\s*$", re.M)
+TEST_LINE = re.compile(r"\[ERROR\]\s{2,}\S+\.\S+:\d+|<<< (?:FAILURE|ERROR)!|Tests:\s+\d+ failed|Z\s+\d+\) \[[^\]]+\] › ")
 
 
 def sh(args):
@@ -61,33 +64,42 @@ def failed_job_of_run(link):
     return run_id, None
 
 
-def classify(prs):
-    for pr in prs:
-        checks = json.loads(sh(["gh", "pr", "checks", str(pr), "--repo", REPO, "--json", "name,state,link"]) or "[]")
-        for c in checks:
-            if c.get("state") not in ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT"):
+def classify_pr(pr):
+    out = []
+    checks = json.loads(sh(["gh", "pr", "checks", str(pr), "--repo", REPO, "--json", "name,state,link"]) or "[]")
+    for c in checks:
+        if c.get("state") not in ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT"):
+            continue
+        link = c.get("link") or ""
+        m = re.search(r"/runs/(\d+)/job/(\d+)", link)
+        if m:
+            run_id, job_id = m.groups()
+        else:
+            run_id, job_id = failed_job_of_run(link)
+            if not job_id:
+                out.append(f"{pr}\t{c['name']}\t{c['state']}\tno failed job found {link}")
                 continue
-            link = c.get("link") or ""
-            m = re.search(r"/runs/(\d+)/job/(\d+)", link)
-            if m:
-                run_id, job_id = m.groups()
-            else:
-                run_id, job_id = failed_job_of_run(link)
-                if not job_id:
-                    print(f"{pr}\t{c['name']}\t{c['state']}\tno failed job found {link}")
-                    continue
-            log = sh(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"])
-            notes = sh(["gh", "api", f"repos/{REPO}/check-runs/{job_id}/annotations",
-                        "--jq", ".[]|.message"]).strip()
-            if TEST_FAIL.search(log):
-                kind = "CODE?"
-                lines = [l[29:].strip()[:200] for l in log.splitlines() if TEST_LINE.search(l)][:6]
-            else:
-                kind = "INFRA" if INFRA.search(log) or INFRA.search(notes) else "CODE?"
-                lines = [l[29:].strip()[:200] for l in log.splitlines() if SIGNAL.search(l)][:4]
-            print(f"{pr}\t{c['name']}\t{kind}\trun {run_id}")
-            for l in lines + ([notes[:200]] if notes else []):
-                print(f"\t\t{l}")
+        log = sh(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"])
+        notes = sh(["gh", "api", f"repos/{REPO}/check-runs/{job_id}/annotations",
+                    "--jq", ".[]|.message"]).strip()
+        if TEST_FAIL.search(log):
+            kind = "CODE?"
+            lines = [l[29:].strip()[:200] for l in log.splitlines() if TEST_LINE.search(l)][:6]
+        else:
+            kind = "INFRA" if INFRA.search(log) or INFRA.search(notes) else "CODE?"
+            lines = [l[29:].strip()[:200] for l in log.splitlines() if SIGNAL.search(l)][:4]
+        out.append(f"{pr}\t{c['name']}\t{kind}\trun {run_id}")
+        for l in lines + ([notes[:200]] if notes else []):
+            out.append(f"\t\t{l}")
+    return out
+
+
+def classify(prs):
+    """Four PRs at a time: one by one, 19 PRs outlasted a 280 s limit (2026-12-28)."""
+    with ThreadPoolExecutor(4) as pool:
+        for lines in pool.map(classify_pr, prs):
+            if lines:
+                print("\n".join(lines), flush=True)
 
 
 def run_status(run_id):

@@ -990,6 +990,10 @@ def cmd_review(args, cfg, st):
     state = {"approve": "APPROVED", "request-changes": "CHANGES_REQUESTED", "comment": "COMMENTED"}[args.event]
     if args.event == "approve":
         entry0 = ledger["prs"].get(key) or {}
+        still_open = policy.open_issues(entry0)
+        if still_open:
+            die(f"refused: {key} has open issue(s) in the ledger ({'; '.join(still_open)}); record --issue-fixed or "
+                "--issue-dropped once each is settled, otherwise do not approve")
         category, _, _ = category_for(live, cfg, run["prs"].get(key) or {}, entry0)
         v = None
         if policy.needs_issue(category, cfg, live["author"]):

@@ -925,7 +925,8 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
   last `record`; a recorded review without one shows in N. Once kicks and
   carries are done, `python3 -I <skill>/scripts/undecided.py` lists the
   run's PRs that need one, by plan step, and `--decide` (background, about
-  15 minutes for 130) decides them; run it after any compaction too
+  15 minutes for 130) decides them, safely beside a running kick wave since
+  `prs.py` locks per command; run it after any compaction too
   (2026-12-25: 173 PRs, 112 of them gate, had none at §7).
 - Then act on what moved during the run, which `decide` shows as N with
   "the head moved after the review":

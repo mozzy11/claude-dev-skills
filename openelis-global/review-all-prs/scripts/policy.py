@@ -501,6 +501,12 @@ def approval_analysis(
     return result
 
 
+def open_issues(entry: dict) -> list[str]:
+    """Ledger issues still open on a PR; an approval would contradict them (2026-12-28, #5603)."""
+    return [f"{i.get('id')}: {i.get('text', '')[:120]}" for i in (entry or {}).get("issues", [])
+            if i.get("status") == "open"]
+
+
 def standing_change_requests(pr: dict) -> list[str]:
     """Reviewers, ours included, whose latest decisive review requests changes.
 

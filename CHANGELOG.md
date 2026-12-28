@@ -1,5 +1,13 @@
 # Skill changelog
 
+## 2026-12-28 f25e0123 (review-all-prs run 20261228-113105, reviewed through 2026-12-28T13:45Z) and headless review-pr #5854 r4 (7868fcd2)
+- `prs.py review --event approve` refuses while the ledger holds an open issue on the PR (`policy.open_issues`, tested). Evidence: #5603 was approved with I2, a product decision, still open; the approval had to be dismissed.
+- `red_checks.py classify` reads four PRs at a time (19 PRs outlasted a 280 s limit) and knows Playwright's failure summary: #5652's own two failing specs were called INFRA.
+- `kick_ci.py` no longer waits five minutes for a new head when the branch already holds develop (1700985).
+- review-all-prs §7: `undecided.py --decide` may run beside a kick wave, since `prs.py` locks per command.
+- Memory hub_walks: how to run a repository Playwright spec on a light stack.
+- No change from 7868fcd2 (scanned, no user correction). Permission log: two chains the rules already forbid (`cp ... && sed`, `cd ... && rm -rf ./*`). Log and queue cleared.
+
 ## 2026-12-28 queue scan before a review-all-prs run: headless review-pr #5849 r1-r2 (3c08daef, c72766a2), #5854 r1-r3 (ff470b07, b2eba538, bd4adcde); 157f6082 dropped (retro in-session, nothing after its sixth instruction)
 - No skill change. The five reviews were scanned, not read in full; none shows a user correction. The one error in two sessions (SSL error on the light stack's Vite port after a signed-out request is redirected to https) is already in memory project_light_isolated_stack.
 - Permission log: four chains the rules already forbid (scratchpad and work-file `rm -rf`, `F=...; ${=F}`, `cd <dir>; ...`). Log cleared.
