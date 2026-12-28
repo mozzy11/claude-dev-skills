@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-28 (user instruction, Talk thread 2608)
+- reply-openelis-talk §1: every post, screenshot, attachment and link is opened before drafting; new `scripts/fetch_thread.py` downloads them and lists what to open. Evidence: the first reply went out with none of the six screenshots opened; the user, "you must read each and eeyr thing on the talk post".
+- reply-openelis-talk §1: fetch the thread again before a revision. Evidence: the first draft was already posted when the user asked for a new one.
+
 ## 2026-12-28 500158251807 (user instruction, Talk thread 2629)
 - reply-openelis-talk §3: open in full every class and folder the thread and its issue name before drafting, siblings and admin half included; quantity words need a count. Evidence: the user, "have you read the entire issue and the formfields"; the first draft left out `AdminFormFields` and said "a few" for more than ten fields.
 - reply-openelis-talk §6: every revision is the whole reply again, never edits to merge. Evidence: the user, "give me one response please".
