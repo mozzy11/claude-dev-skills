@@ -40,12 +40,18 @@ for n in sys.argv[1:]:
     if before["mergeable"] == "CONFLICTING":
         print(f"#{n}: conflicts with develop, no CI kick")
         continue
-    up = sh(["python3", "-I", PRS, "update-branch", f"{REPO}#{n}"])
-    print(f"#{n}: {(up.stdout or up.stderr).strip()[:160]}")
+    # A head that already holds develop never moves; waiting for it cost 5 minutes each
+    # (2026-12-28: #5491 and #4530, whose conflicts had just been resolved).
+    behind = sh(["gh", "api", f"repos/{REPO}/compare/develop...{before['headRefOid']}", "--jq", ".behind_by"]).stdout.strip()
+    if behind == "0":
+        up = subprocess.CompletedProcess([], 0, "already holds develop", "")
+    else:
+        up = sh(["python3", "-I", PRS, "update-branch", f"{REPO}#{n}"])
+    print(f"#{n}: {(up.stdout or up.stderr).strip()[:160]}", flush=True)
     if "conflicts" in (up.stdout or "") + (up.stderr or ""):
         print(f"#{n}: conflicts with develop (GitHub had not computed it yet), no CI kick")
         continue
-    moved ="merged the base branch" in (up.stdout or "") or "rebase" in (up.stdout or "")
+    moved = "merged the base branch" in (up.stdout or "") or "rebase" in (up.stdout or "")
     end = time.time() + 300
     runs, h = [], before["headRefOid"]
     while time.time() < end:
