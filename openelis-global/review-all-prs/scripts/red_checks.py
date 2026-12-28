@@ -26,7 +26,7 @@ INFRA = re.compile(
     r"Could not transfer artifact|Could not resolve dependencies|Failed to retrieve plugin descriptor|"
     r"Connection reset|timed out|503 Service|502 Bad Gateway|ETIMEDOUT|ECONNRESET|"
     r"runner has received a shutdown|lost communication|No space left on device|rate limit|"
-    r"Unable to download|TLS handshake|failed to set up container networking|"
+    r"Unable to download|TLS handshake|other side closed|failed to set up container networking|"
     r"programming external connectivity|port is already allocated|image publish failed: cancelled",
     re.I,
 )
