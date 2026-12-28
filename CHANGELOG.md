@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-28 queue scan before a review-all-prs run: headless review-pr #5849 r1-r2 (3c08daef, c72766a2), #5854 r1-r3 (ff470b07, b2eba538, bd4adcde); 157f6082 dropped (retro in-session, nothing after its sixth instruction)
+- No skill change. The five reviews were scanned, not read in full; none shows a user correction. The one error in two sessions (SSL error on the light stack's Vite port after a signed-out request is redirected to https) is already in memory project_light_isolated_stack.
+- Permission log: four chains the rules already forbid (scratchpad and work-file `rm -rf`, `F=...; ${=F}`, `cd <dir>; ...`). Log cleared.
+
 ## 2026-12-28 157f6082 (sixth user instruction: one exception to never-ask)
 - The seven skills that run code or touch servers: ask before changing a remote test server or remote database server, and only then. Reads, local stacks, GitHub, Jira and CI deploys after a merge need no question; a headless run leaves the change undone. Evidence: the user, "only ask if we are makong changes to a remote test sever or db sever".
 
