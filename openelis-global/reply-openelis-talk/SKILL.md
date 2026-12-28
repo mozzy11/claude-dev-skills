@@ -103,12 +103,17 @@ their local clones, under the same rule.
 ## 5. Write it
 
 - **Voice:** the user, a maintainer: warm, direct, plain English, first person.
-  No signature (Discourse shows the name), no em dashes, no tables, no "great
+  Write it as you would say it to a colleague: contractions, short sentences,
+  everyday words. No signature (Discourse shows the name), no em dashes, no tables, no "great
   question".
-- **Length:** high level, with the necessary details. Aim for 150 to 300 words,
-  never much over 350. One or two sentences per point. Add a "Where things
+- **Length:** short (user, 2026-12-28: "summarize the response more", "not
+  too much text"). Aim for 80 to 150 words, at most 200 when several
+  questions need answers. One sentence per point: the answer, plus a short
+  reason only when it changes what they do. A simple question gets two or
+  three plain sentences, no labels or bullets. Still answer every open
+  question; cut the background, not the answer. Add a "Where things
   stand" recap only when the thread has moved a long way (months, several
-  contributors, the code has changed), and then in two or three bullets.
+  contributors, the code has changed), and then in one or two sentences.
 - **Discourse shape:**
   - Open with `Hi @handle, <one specific thanks>.` for the one person the
     reply answers, with the handle copied exactly from the post headers. That
@@ -143,30 +148,25 @@ memory.
 
 ## Example of the target shape
 
-The reply the user confirmed ("great. that was nice"), thread 2533: a
-contributor offered to build the data model for Reporting Ranges by Method and
-asked five design questions. Note the length, the one ping, the plain-text
-names for everyone else, and the issue links wrapped in text. It is fenced here
-only to show its source; deliver it rendered.
+Thread 2533: a contributor offered to build the data model for Reporting Ranges
+by Method and asked five design questions. The user liked the first reply
+("great. that was nice"); this is the same reply cut to the length they asked
+for on 2026-12-28. Note the one ping, the plain-text names for everyone else,
+and the issue links wrapped in text. It is fenced here only to show its source;
+deliver it rendered.
 
 ```markdown
-Hi @mdShahansha, thanks for checking develop before starting. Nobody has claimed the sub-issues or opened a PR yet, so [the data model issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3481) is yours. Here's my take on your questions.
+Hi @mdShahansha, thanks for checking develop first. Nobody has picked this up yet, so [the data model issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3481) is yours.
 
-**Schema**
-- **Existing tables:** agreed with Derrick, extend `method` and `test_method` and create only `test_method_range`.
-- **Classification:** the existing `MANUAL` row becomes `MANUAL` and everything else `USER`; nothing can be `PLUGIN` until a plugin registers. Since `analysis.method_id` points at these rows, block deleting any method an analysis uses, not just linked ones. `method.code` is nullable today, so backfill codes before making it `NOT NULL`.
-- **`is_default`:** keep it beside `source`. It marks the test's default method for order and result entry, while `source` just says why the link exists. Existing links become `USER_ADDED`, and `effective_date` stays as is.
-- **Manual back-fill:** result entry offers every active method when a test has no links, so adding a Manual link to every test would limit those tests to Manual. I'd skip it and treat Manual as always allowed.
+**Your questions**
+- **Tables:** agreed with Derrick, extend `method` and `test_method`, and only create `test_method_range`.
+- **Classification:** keep the `MANUAL` row as `MANUAL` and make everything else `USER`.
+- **`is_default`:** keep it. It marks the default method, while `source` says why the link exists.
+- **Manual back-fill:** I'd skip it, because it would limit tests with no links to Manual only.
+- **Ranges:** one per test and method is enough. With no row, `result_limits` applies as it does today.
+- **API:** extend `/rest/test/{testId}/methods` rather than adding new endpoints, and use `hasRole('ADMIN')`, since `TEST_CATALOG_MANAGE` doesn't exist.
 
-**Ranges**
-Keep `test_method_range` on (test, method), since a method's reportable range doesn't change with age or sex. When a row exists it overrides only the reporting low/high; otherwise the matching `result_limits` row applies as today. That's the fallback [the range lookup issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3484) should use, as `test` itself has no range fields.
-
-**API**
-- **Endpoints:** extend `/rest/test/{testId}/methods` (it already backs the catalog editor's Methods section) rather than adding a parallel `/api/admin/...` set.
-- **Permission:** `TEST_CATALOG_MANAGE` doesn't exist, so use `hasRole('ADMIN')` like the other test catalog endpoints.
-- **Analyzer cascade:** the table is `analyzer_test_map`, keyed on (`analyzer_id`, `analyzer_test_name`), so there's no single mapping id to reference. Store `analyzer_id` on `ANALYZER_AUTO` rows and cascade from that.
-
-**Next step:** post the migration plan on [the data model issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3481) and open the schema and API as the first PR. [The per-test methods and ranges issue](https://github.com/DIGI-UW/OpenELIS-Global-2/issues/3483) can then build on the catalog editor's existing Methods section. Casey, shout if any of this goes against what you had in mind for the spec.
+**Next step:** post your migration plan on the issue, then open the schema and API as the first PR. Casey, shout if this goes against the spec.
 
 Thanks!
 ```

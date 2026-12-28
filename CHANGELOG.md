@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-28 157f6082 (second user instruction)
+- reply-openelis-talk §5 and example: replies aim for 80 to 150 words, at most 200 (was 150 to 300, up to 350), in a more conversational voice. Evidence: the user, "make it more human like", "nit too much text". Fact checks and the hand-over are unchanged.
+- review-pr §5: one line on voice (contractions, no report language).
+
 ## 2026-12-28 157f6082 (user instruction), with the retro of 9 headless review-pr sessions (#5823 r1-r3 84e6b215 b2cf866a 890c08eb, #5826 r1-r2 4efbc33f 2d080b2b, #5833 d73bc202, #5839 dbd2d5a2, #5841 b1f9f8f3, cbcb8fe4)
 - review-pr §0, §4, §5: reviews aim for 60 to 120 words, limit 150 (200 with Required changes); the Summary list is gone, one sentence per finding, one Tested line, evidence kept in `claude-work/reviews/pr<N>-evidence.md`. Evidence: the user, "Human dont read long stuff"; #5848 was 320 words and #5841 340. Testing depth and verdict rules are unchanged.
 - New `review-pr/scripts/check_review.py` counts the words; `prs.py review` runs it and refuses a longer body.
