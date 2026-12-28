@@ -38,7 +38,26 @@ cd claude-dev-skills
 so Claude Code finds the skills from any directory and edits made here take
 effect at once. It replaces existing links and leaves real folders alone.
 
-The skills carry paths from the author's machine (checkouts under
-`~/Desktop/DEV/Projects/OpenELIS/`); adjust the "Where things live" section of
-a skill to your own layout. `prepare-for-next-release` reads the openelis-docker
-checkout from `OE_RT_REPO` or the current directory.
+### Your folders
+
+No skill carries a fixed path. `shared/paths.py` finds your OpenELIS-Global-2
+and openelis-docker clones by their git remote, wherever they are in your home
+folder, and `install.sh` prints what it found. To choose a folder yourself:
+
+```bash
+python3 shared/paths.py save app=~/code/OpenELIS-Global-2 docker=~/code/openelis-docker
+```
+
+The choice goes in `paths.local.json`, which git ignores. `OE_APP_REPO`,
+`OE_DOCKER_REPO` and `OE_WORK_DIR` override it. Run state and logs go in a
+`claude-work` folder beside your OpenELIS-Global-2 clone (`work=` changes it).
+
+### Before you use them as someone else
+
+- The skills write as the GitHub user `mozzy11`. Change that name in the skill
+  files and in `self_login` of `review-all-prs/config.json`, and
+  `screenshots.host_repo` there to a public repository of yours.
+- Some steps name helper scripts under `claude-work/bin` that are not in this
+  repository yet. Claude does those steps with plain commands instead.
+- `resolve-by-criteria` and `review-all-prs` merge pull requests on their own.
+  Read them first.

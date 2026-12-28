@@ -1,7 +1,8 @@
 #!/bin/sh
 # build_batch.sh <ref-name> <pr>... : merge PR heads onto upstream/develop with merge-tree, no checkout
 set -u
-R=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2
+HERE=$(cd "$(dirname "$0")" && pwd -P)
+R=$(python3 -I "$HERE/../../../shared/paths.py" app) || exit 1
 NAME=${1#refs/review/}; shift
 git -C $R fetch -q upstream develop
 HEAD=$(git -C $R rev-parse upstream/develop)

@@ -9,10 +9,12 @@ import json
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 REPO = "DIGI-UW/OpenELIS-Global-2"
-PRS = "/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/prs.py"
-CARRY = "/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/carry_review.py"
+HERE = Path(__file__).resolve().parent
+PRS = str(HERE / "prs.py")
+CARRY = str(HERE / "carry_review.py")
 
 
 def sh(args):

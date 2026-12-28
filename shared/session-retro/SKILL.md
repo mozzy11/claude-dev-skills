@@ -16,8 +16,17 @@ an improvement makes the work better or faster, never sloppier.
 
 ## 0. Where things live
 
+**Paths.** `<app>` (the OpenELIS-Global-2 checkout), `<docker>` (the
+openelis-docker checkout), `<work>` (run state, logs and helpers; written
+`claude-work/` below) and `<skills>` (this skills repository) are folders on
+this machine. Print them once with
+`python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
+in full in every command. If it lists several clones, save the main one on
+`develop` as it says. When a helper named under `claude-work/bin` is not on this
+machine, do its step with plain commands.
+
 - Skills: the skills repository
-  `/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills`
+  `<skills>`
   (GitHub `mozzy11/claude-dev-skills`), one folder per project:
   `openelis-global/{resolve-issue,review-pr,resolve-by-criteria,validate-issues}`,
   `openelis-docker/prepare-for-next-release` (its `SKILL.md`,
@@ -28,26 +37,26 @@ an improvement makes the work better or faster, never sloppier.
   repository (OpenELIS-Global-2, openelis-docker): the user corrected this on
   2026-10-19.
 - Every skill change is committed and pushed to `mozzy11/claude-dev-skills`
-  right away (`git -C <skills repo> add -A && git commit`, then `git -C /Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills push`
+  right away (`git -C <skills repo> add -A && git commit`, then `git -C <skills> push`
   alone in its own Bash call with that literal path: the pre-push gate
   reads it from the command, and a variable, a `cd` chain or the words in
   a heredoc fell back to the product checkout's gate, 2026-11-12),
   author mozzy11, no AI attribution, one commit per retro or per skill
   update with a short message naming the skills and the why.
-- Retro queue: `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/retro-queue.jsonl`,
+- Retro queue: `<work>/retro-queue.jsonl`,
   one JSON line per finished session (`session_id`, `transcript_path`, `cwd`,
   `reason`, `ended_at`), appended by the SessionEnd hook.
-- Changelog: `/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/CHANGELOG.md`.
+- Changelog: `<skills>/CHANGELOG.md`.
 - Signal extractor: `scripts/retro_signals.py` next to this file.
 - Memory: the project memory directory named in the system prompt
   (`MEMORY.md` index plus one file per fact).
-- Permission log: `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/permission-log.jsonl`,
+- Permission log: `<work>/permission-log.jsonl`,
   one line per permission request, written by the PermissionRequest hook
   (which approves it) and the Notification `permission_prompt` hook.
 
 ## 1. Pick the sessions
 
-- One retro at a time. First `mkdir /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/retro.lock`
+- One retro at a time. First `mkdir <work>/retro.lock`
   and write your session id and start time in `retro.lock/owner`. If the
   folder exists and is under 2 hours old, or the skills repo has uncommitted
   changes, another retro is running: leave the queue to it, say so in one

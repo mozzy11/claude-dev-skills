@@ -15,8 +15,12 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-HOME = Path("/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs")
-PRS = "/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/prs.py"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import paths  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+HOME = Path(paths.load_config(HERE.parent / "config.json")["state_home"])
+PRS = str(HERE / "prs.py")
 NEEDS_DECIDE = ("review ", "fix pushed", "issue I", "update-branch", "category", "delta")
 
 

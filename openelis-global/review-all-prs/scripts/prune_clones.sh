@@ -2,7 +2,9 @@
 # Remove fix clones whose HEAD is already contained in the PR's head on GitHub.
 # Usage: prune-clones.sh <pr>...
 set -u
-D=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs/checkouts
+HERE=$(cd "$(dirname "$0")" && pwd -P)
+W=$(python3 -I "$HERE/../../../shared/paths.py" work) || exit 1
+D=$W/review-all-prs/checkouts
 for n in "$@"; do
   C="$D/OpenELIS-Global-2-$n"
   [ -d "$C" ] || { echo "#$n: no clone"; continue; }

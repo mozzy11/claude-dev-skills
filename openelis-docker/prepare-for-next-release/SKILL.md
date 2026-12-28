@@ -37,11 +37,19 @@ If Playwright MCP is unavailable, the affected tests are BLOCKED, not passed.
 
 ## Where things live
 
-- Repository under test: `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/openelis-docker/openelis-docker`
-  (the docker repo; `rt.sh` uses `OE_RT_REPO`, else the git checkout of the
-  current directory, else this default path). The skill itself is not part
+**Paths.** `<app>` (the OpenELIS-Global-2 checkout), `<docker>` (the
+openelis-docker checkout), `<work>` (run state, logs and helpers; written
+`claude-work/` below) and `<skills>` (this skills repository) are folders on
+this machine. Print them once with
+`python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
+in full in every command. If it lists several clones, save the main one on
+`develop` as it says. When a helper named under `claude-work/bin` is not on this
+machine, do its step with plain commands.
+
+- Repository under test: `<docker>`, for example `~/projects/openelis-docker`
+  (`rt.sh` finds it through `shared/paths.py`; `OE_RT_REPO` overrides it). The skill itself is not part
   of that project: it lives in the skills repository
-  `/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills`
+  `<skills>`
   (`openelis-docker/prepare-for-next-release/`, GitHub
   `mozzy11/claude-dev-skills`), symlinked into `~/.claude/skills`. Edit the
   skill, its references and `rt.sh` only through the skills repository path
@@ -49,7 +57,7 @@ If Playwright MCP is unavailable, the affected tests are BLOCKED, not passed.
   through it asks for permission: two prompts on 2026-10-19). Run
   outputs (`release-reports/`, `release-test/`) stay in the docker checkout,
   ignored through its `.git/info/exclude`, never through its `.gitignore`.
-- Application source for fixes: `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2`
+- Application source for fixes: `<app>`
   (the main checkout on `develop`; no worktrees, no feature branches).
 - Driver: `scripts/rt.sh` (next to this file). Every command below is
   `RT=<skill dir>/scripts/rt.sh; $RT <subcommand>`; run `$RT help` once.

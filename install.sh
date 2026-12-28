@@ -17,3 +17,6 @@ for skill in "$HERE"/*/*/SKILL.md; do
   ln -sfn "$dir" "$link"
   printf 'linked %s -> %s\n' "$link" "$dir"
 done
+
+printf '\nFolders the skills will use:\n'
+python3 -I "$HERE/shared/paths.py" || printf 'Fix the lines above, then run: python3 -I %s/shared/paths.py\n' "$HERE"

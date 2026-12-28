@@ -25,9 +25,18 @@ the report for the user.
 
 ## Where things live
 
-- Skill: `/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs`
+**Paths.** `<app>` (the OpenELIS-Global-2 checkout), `<docker>` (the
+openelis-docker checkout), `<work>` (run state, logs and helpers; written
+`claude-work/` below) and `<skills>` (this skills repository) are folders on
+this machine. Print them once with
+`python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
+in full in every command. If it lists several clones, save the main one on
+`develop` as it says. When a helper named under `claude-work/bin` is not on this
+machine, do its step with plain commands.
+
+- Skill: `<skills>/openelis-global/review-all-prs`
 - `prs.py` below means
-  `python3 -I /Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/openelis-global/review-all-prs/scripts/prs.py`;
+  `python3 -I <skills>/openelis-global/review-all-prs/scripts/prs.py`;
   write it out in full in every command (a variable in a command can raise
   a permission prompt in bypass mode). The same goes for scratch work: `gh`
   with `--repo` needs no `cd`, and a cleanup `rm -rf` goes in its own call;
@@ -35,7 +44,7 @@ the report for the user.
   --package-lock-only`), never `S=...; D=$S/...; cp ... $D` (both 2026-12-02
   permission-log entries, f7fd60a6).
 - State (durable, not the scratchpad):
-  `/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs/`
+  `<work>/review-all-prs/`
   with `ledger.json` (every PR this skill touched, across runs),
   `runs/<id>/run.json` + `inventory.json` (one run), `reports/<id>.md`,
   and `checkouts/` (disposable clones for pushing fixes). Walk probes and

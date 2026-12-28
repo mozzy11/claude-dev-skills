@@ -5,13 +5,15 @@
 # Re-running it on an existing clone keeps local commits: it only fetches and links what is missing.
 set -eu
 N=$1
-R=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2
-D=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs/checkouts/OpenELIS-Global-2-$N
+HERE=$(cd "$(dirname "$0")" && pwd -P)
+R=$(python3 -I "$HERE/../../../shared/paths.py" app) || exit 1
+W=$(python3 -I "$HERE/../../../shared/paths.py" work) || exit 1
+D=$W/review-all-prs/checkouts/OpenELIS-Global-2-$N
 INFO=$(gh pr view "$N" --repo DIGI-UW/OpenELIS-Global-2 --json headRepository,headRepositoryOwner,headRefName --jq '.headRepositoryOwner.login + "/" + .headRepository.name + " " + .headRefName')
 HREPO=${INFO% *}
 BR=${INFO#* }
 [ -d "$D" ] || git clone -q --shared --no-checkout "$R" "$D"
-/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/bin/session-track.sh dir "$D" >/dev/null
+[ ! -x "$W/bin/session-track.sh" ] || "$W/bin/session-track.sh" dir "$D" >/dev/null
 git -C "$D" remote get-url fork >/dev/null 2>&1 || git -C "$D" remote add fork "https://github.com/$HREPO.git"
 git -C "$D" remote get-url upstream >/dev/null 2>&1 || git -C "$D" remote add upstream https://github.com/DIGI-UW/OpenELIS-Global-2.git
 git -C "$D" fetch -q fork "$BR"

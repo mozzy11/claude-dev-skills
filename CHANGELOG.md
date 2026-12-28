@@ -1,5 +1,11 @@
 # Skill changelog
 
+## 2026-12-28 157f6082 (fourth user instruction: skills anyone can clone)
+- New `shared/paths.py` finds the OpenELIS-Global-2 and openelis-docker clones by git remote (environment variable, saved choice, current directory, home folder search) and the work folder; `install.sh` prints them. Choices sit in `paths.local.json`, ignored by git. Every skill, script and config now uses it instead of the author's folders. Evidence: the user, "make the skills reusable in case anyone else decides to clone".
+- Checked against the previous commit: every script resolves the same paths on the author's machine. One old fault fixed: `rt.sh` started from the application checkout took that as the repository under test.
+- Never write a machine path into a skill: use `<app>`, `<docker>`, `<work>`, `<skills>`.
+- Still open: the helpers in `claude-work/bin` are not in this repository.
+
 ## 2026-12-28 157f6082 (third user instruction: light stack by default)
 - resolve-issue, review-pr: rule "Light stack by default, always"; resolve-by-criteria, review-all-prs and validate-issues point at it. Evidence: the user, "i had emphasized that the skills should by default use a light version"; it lived only in memory, no skill said it, and a bare `dev-stack up` starts the full stack.
 - prepare-for-next-release: runs start on the deployment's docker-compose.light.yml; new `rt.sh setup light|full`; full is used only for the FHIR and analyzer parts of phases 3 and 9, which stay mandatory. Runs created before this keep the full setup.

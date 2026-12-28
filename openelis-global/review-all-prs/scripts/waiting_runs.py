@@ -32,8 +32,9 @@ def gh(args):
 
 
 def load_config():
-    with open(os.path.join(HERE, "..", "config.json")) as fh:
-        return json.load(fh)
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "shared"))
+    import paths
+    return paths.load_config(os.path.join(HERE, "..", "config.json"))
 
 
 def newest_run(state_home):

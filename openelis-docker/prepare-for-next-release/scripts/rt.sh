@@ -15,16 +15,10 @@
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-# The openelis-docker checkout under test: OE_RT_REPO, else the git checkout of
-# the current directory, else the default local clone.
-DEFAULT_REPO="$HOME/Desktop/DEV/Projects/OpenELIS/openelis-docker/openelis-docker"
+# The openelis-docker checkout under test: OE_RT_REPO, else the clone that
+# shared/paths.py finds (saved choice, current directory, home folder search).
 if [ -z "${OE_RT_REPO:-}" ]; then
-  top=$(git rev-parse --show-toplevel 2>/dev/null || true)
-  if [ -n "$top" ] && [ -f "$top/docker-compose.yml" ] && grep -q openelis "$top/docker-compose.yml" 2>/dev/null; then
-    OE_RT_REPO=$top
-  else
-    OE_RT_REPO=$DEFAULT_REPO
-  fi
+  OE_RT_REPO=$(python3 -I "$HERE/../../../shared/paths.py" docker) || exit 1
 fi
 REPO=$OE_RT_REPO
 [ -f "$REPO/docker-compose.yml" ] || { printf 'ERROR: %s has no docker-compose.yml; set OE_RT_REPO to the openelis-docker checkout\n' "$REPO" >&2; exit 1; }

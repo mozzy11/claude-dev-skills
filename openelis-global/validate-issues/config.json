@@ -7,7 +7,6 @@
   "core_associations": ["OWNER", "MEMBER"],
   "approval_labels": ["good first issue", "help wanted", "GSoC", "feature", "enhancement", "bug fix"],
   "batch_size": 26,
-  "state_home": "/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/validate-issues",
-  "checkout": "/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2",
+  "state_home": "validate-issues",
   "develop_ref": "upstream/develop"
 }

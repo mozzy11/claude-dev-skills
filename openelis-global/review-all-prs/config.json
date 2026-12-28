@@ -20,7 +20,7 @@
     "dependency": ["dependabot", "renovate"],
     "automation": ["github-actions", "openelis-bot"]
   },
-  "state_home": "/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/review-all-prs",
+  "state_home": "review-all-prs",
   "merge_method": "squash",
   "authorized_reviewer_permissions": ["admin", "maintain", "write"],
   "resume_window_hours": 12,

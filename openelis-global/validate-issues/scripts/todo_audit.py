@@ -8,9 +8,13 @@ not in the ledger, or not an issue of the repository).
 import json
 import os
 import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CFG = json.load(open(os.path.join(HERE, "..", "config.json")))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "shared"))
+import paths  # noqa: E402
+
+CFG = paths.load_config(os.path.join(HERE, "..", "config.json"))
 P = CFG["project"]
 LEDGER = json.load(open(os.path.join(CFG["state_home"], "ledger.json")))
 OK = {"bug", "improvement", "chore", "test", "docs"}

@@ -8,6 +8,15 @@ description: Maintainer-style pull request review — read everything, verify cl
 Given a PR link/number (optionally the author's name), produce a review a
 maintainer would sign. Verify by running, not by reading alone.
 
+**Paths.** `<app>` (the OpenELIS-Global-2 checkout), `<docker>` (the
+openelis-docker checkout), `<work>` (run state, logs and helpers; written
+`claude-work/` below) and `<skills>` (this skills repository) are folders on
+this machine. Print them once with
+`python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
+in full in every command. If it lists several clones, save the main one on
+`develop` as it says. When a helper named under `claude-work/bin` is not on this
+machine, do its step with plain commands.
+
 Run **100% autonomously — never ask the user anything.** No permission
 requests, no clarifying questions, no AskUserQuestion: fetching, building,
 testing, deploying locally, leaving inline comments and posting the review are
@@ -763,13 +772,13 @@ Run these before reading logic:
   ```bash
   N=<pr-number>
   git fetch upstream "+pull/$N/head:pr-$N"
-  W=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/pr$N
+  W=<work>/pr$N
   git worktree add "$W" "pr-$N"
   mvn -f "$W/pom.xml" clean install -DskipTests -Dmaven.test.skip=true
   # One extra webapp beside the shared stack: cloned database, host Vite.
   # With no shared stack running, first: scripts/dev-stack up --setup light
   # Absolute paths only, never `cd` (a cd chain prompts; 2026-10-13 log).
-  /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/claude-work/bin/light-stack-up.sh "$N"
+  <work>/bin/light-stack-up.sh "$N"
   ```
 
   Confirm the served build via
@@ -1481,7 +1490,7 @@ them in the skills repository's `CHANGELOG.md`. Skip it only in a headless run
 (`claude -p`).
 
 Edit skills in the skills repository
-`/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/<project>/<name>/`
+`<skills>/<project>/<name>/`
 (GitHub `mozzy11/claude-dev-skills`), never through `~/.claude/skills/...`
 (protected path, prompts every edit; 2026-10-15: two prompts in session
 c0b0f7ee) and never inside a product repository. Commit and push every skill

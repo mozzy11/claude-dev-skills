@@ -14,6 +14,15 @@ or a hard stop (below) fires.
 including the merge. Decide ambiguities yourself, record the decision in the
 run log and the PR "Notes" section, and keep moving.
 
+**Paths.** `<app>` (the OpenELIS-Global-2 checkout), `<docker>` (the
+openelis-docker checkout), `<work>` (run state, logs and helpers; written
+`claude-work/` below) and `<skills>` (this skills repository) are folders on
+this machine. Print them once with
+`python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
+in full in every command. If it lists several clones, save the main one on
+`develop` as it says. When a helper named under `claude-work/bin` is not on this
+machine, do its step with plain commands.
+
 This skill **composes** `resolve-issue` (per-issue work) and `review-pr`
 (independent review). Read both before starting: their §0 ground rules apply
 here in full. This file only adds what is specific to batch mode.
@@ -649,7 +658,7 @@ them in the skills repository's `CHANGELOG.md`. Skip it only in a headless run
 (`claude -p`).
 
 Edit skills in the skills repository
-`/Users/mosesmutesasira/Desktop/DEV/Projects/claude-dev-skills/<project>/<name>/`
+`<skills>/<project>/<name>/`
 (GitHub `mozzy11/claude-dev-skills`), never through `~/.claude/skills/...`
 (protected path, prompts every edit; 2026-10-15: two prompts in session
 c0b0f7ee) and never inside a product repository. Commit and push every skill

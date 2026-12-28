@@ -29,8 +29,17 @@ The user's rules (2026-12-17):
 
 ## 0. Setup
 
+**Paths.** `<app>` (the OpenELIS-Global-2 checkout), `<docker>` (the
+openelis-docker checkout), `<work>` (run state, logs and helpers; written
+`claude-work/` below) and `<skills>` (this skills repository) are folders on
+this machine. Print them once with
+`python3 -I <skill-dir>/../../shared/paths.py`, then write the printed path out
+in full in every command. If it lists several clones, save the main one on
+`develop` as it says. When a helper named under `claude-work/bin` is not on this
+machine, do its step with plain commands.
+
 - Config: `config.json` next to this file (repo, project 6, status name,
-  label, core team, batch size, state home, checkout).
+  label, core team, batch size, state home).
 - State: `claude-work/validate-issues/` holds `ledger.json` (one entry per
   decided issue: verdict, kind, action, time, run) and one folder per run.
 - The project step needs the `project` scope on the gh token. Check with
@@ -41,7 +50,7 @@ The user's rules (2026-12-17):
   code. Keep validating meanwhile; apply.py records adds as
   `project-pending`, and `apply.py --project-pending` adds them once the
   refresh exits.
-- `git -C <checkout> fetch -q upstream develop` and note the head sha. The
+- `git -C <app> fetch -q upstream develop` and note the head sha. The
   checkout's working tree may hold the user's work: read develop only through
   `git show/grep/log upstream/develop`, never stash or switch.
 
@@ -58,7 +67,7 @@ into the run folder. `--all` ignores the ledger.
 
 One subagent per batch, **at most two at a time** (memory
 `max-two-parallel-agents`), core batches first. Prompt: the brief
-`references/brief.md`, the batch file, the run folder, the develop head sha,
+`references/brief.md`, the `<app>` path, the batch file, the run folder, the develop head sha,
 "read only, never post". Each writes `verdicts-<batch>.json`: verdict
 (VALID, FIXED, DUPLICATE, OBSOLETE, INVALID, UNSURE), confidence, evidence,
 kind (bug, improvement, feature, chore, test, docs), simple, close_comment,

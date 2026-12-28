@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prs  # noqa: E402
 
-REPO = "/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2"
+REPO = str(prs.paths.find("app"))
 
 
 def git(*args, inp=None):

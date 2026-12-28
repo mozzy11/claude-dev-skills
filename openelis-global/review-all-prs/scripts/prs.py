@@ -52,6 +52,8 @@ from urllib.parse import quote
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+sys.path.insert(0, str(HERE.parents[2] / "shared"))
+import paths  # noqa: E402
 import policy  # noqa: E402
 
 CONFIG_PATH = HERE.parent / "config.json"
@@ -73,10 +75,11 @@ def iso(dt: datetime) -> str:
 
 
 def load_config() -> dict:
-    cfg = json.loads(CONFIG_PATH.read_text())
     home = os.environ.get("REVIEW_ALL_PRS_HOME")
-    if home:
-        cfg["state_home"] = home
+    if not home:
+        return paths.load_config(CONFIG_PATH)
+    cfg = json.loads(CONFIG_PATH.read_text())
+    cfg["state_home"] = home
     return cfg
 
 

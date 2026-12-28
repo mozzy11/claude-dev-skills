@@ -57,10 +57,13 @@ Every technical sentence in the reply rests on a check made in this run. Read
 OpenELIS-Global-2 at `upstream/develop` without touching the shared checkout,
 which another session may be using (no checkout, stash or reset there):
 
+`<app>` is the OpenELIS-Global-2 checkout; get its path once with
+`python3 -I <skill-dir>/../../shared/paths.py app`.
+
 ```bash
-git -C /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2 fetch -q upstream develop
-git -C /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2 grep -n "<pattern>" upstream/develop -- src/main/java frontend/src
-git -C /Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2 show upstream/develop:<path>
+git -C <app> fetch -q upstream develop
+git -C <app> grep -n "<pattern>" upstream/develop -- src/main/java frontend/src
+git -C <app> show upstream/develop:<path>
 ```
 
 Write the full `git -C <path>` in each command. The Bash tool runs zsh, which

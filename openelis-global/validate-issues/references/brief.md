@@ -9,7 +9,7 @@ product checkout. Read only.
 
 - Product checkout (read only, has a local WIP commit, so never read its
   working tree as "develop"):
-  `R=/Users/mosesmutesasira/Desktop/DEV/Projects/OpenELIS/develop/OpenELIS-Global-2`
+  `R=<app>`, the checkout path given in your prompt
 - The code to judge against is `upstream/develop` (fetched by the run; its
   head sha is in your prompt). Read it only through git:
   - `git -C $R grep -n -F '<text>' upstream/develop -- '<pathspec>'`
