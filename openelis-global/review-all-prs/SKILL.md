@@ -1,6 +1,6 @@
 ---
 name: review-all-prs
-description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), approves and merges every small PR, and every big PR on a valid issue (a Jira key, a GitHub issue the core team created or approved, or a contributor's bug or improvement issue it validated on develop, never a new feature), once its nits are fixed, no change request stands and every check is green (never past protection), fixes the nits of a big PR without a valid issue but never approves or merges it and lists it for the user's approval (never commenting on the PR about its issue), closes a PR together with its contributor issue when the issue does not reproduce, closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, attaches the live walk's screenshots to the approval of a UI change on a valid issue, and reports the run in sections A to H. Resumable through a ledger. Trigger: "review all PRs", "review all open PRs", "PR sweep".
+description: Sweep every open pull request in DIGI-UW/OpenELIS-Global-2. Leaves the core team's PRs untouched, classifies the rest as low-risk maintenance, regular or major, reviews them with the review-pr skill, fixes minor issues on the PR branch, merges a low-risk maintenance PR on a clean first review with green checks (past branch-protection rules if needed), approves and merges every small PR, and every big PR on a valid issue (a Jira key, a GitHub issue the core team created or approved, or a contributor's bug or improvement issue it validated on develop, never a new feature), once its nits are fixed, no change request stands and every check is green (never past protection), fixes the nits of a big PR without a valid issue but never approves or merges it and lists it for the user's approval (never commenting on the PR about its issue), closes a PR together with its contributor issue when the issue does not reproduce, closes PRs on verified evidence that they are obsolete and PRs whose author has been inactive for over 90 days while they have merge conflicts, attaches the live walk's screenshots to the approval of a UI change on a valid issue, and reports the run in sections A to H. Then keeps following every approved PR in the session until it merges: restarts cancelled or stale CI a few PRs at a time, merges each one when it is green, and settles what blocks the rest. Resumable through a ledger. Trigger: "monitor the approved PRs", "review all PRs", "review all open PRs", "PR sweep".
 ---
 
 # Review all PRs
@@ -218,6 +218,7 @@ prs.py inventory      # every open PR + branch rules + merged history; ~5 min fo
 prs.py plan           # one line per PR: step, category, CI, approvals, hints, in processing order
 prs.py stale          # conflicting PRs whose author has been inactive > 90 days; close each with close-stale (§4)
 standing_crs.py       # every standing change request; work each VERIFY line before approving anything (§0 rule 1)
+monitor_approved.py watch   # in the background, for the whole session (§6b)
 ```
 
 - A resumed run keeps its id and start time, so the "this run" rules hold
@@ -307,28 +308,15 @@ reason, and the final message names that count.
    heads sat a day with `02 Checkpoint - Frontend` or `03 Checkpoint - E2E`
    missing, 2026-11-26); `kick_ci.py` now names a missing one, and a second
    kick fixes it.
-   Kick a fork PR's CI as soon as its review is recorded, not at the end
-   of the run: `python3 -I <skill>/scripts/kick_ci.py <n> ...` does
-   update-branch, waits for the new head, approves its waiting runs and
-   carries the PR's clean review to the new head (`carry_review.py`: only
-   base merges landed and the PR's own patch-id is unchanged; otherwise it
-   says to re-review). Without that carry, 47 reviewed PRs fell into N on
-   2026-12-07 because a review counts only for the head it saw.
-   Send waves of 7 or 8 and add the next wave when the queue drops; on
-   2026-11-25 the queue held 40 to 60 runs and one E2E status job waited
-   over 90 minutes for a runner, so approvals kicked late did not land in
-   the session. Start each wave with Bash `run_in_background`, never a
-   trailing `&` (that one sends no completion notice and needs a
-   `kill -0 <pid>` waiter, 2026-12-08). A red PR whose failing tests are
-   ones develop has since fixed is a kick, not a finding: compare the
-   run's `createdAt` with the fix's merge time (2026-12-08: 18 PRs red on
-   runs created before #5428). "GitHub created no <workflow> run" on a
-   head that update-branch did not move cannot be retried in the run; it
-   goes in the report for the next run's kick. A wave job that waits for
-   the queue to fall under a low mark never sends when the queue holds
-   above 150 (2026-12-24: 175 to 195 for hours, 69 of 85 approved PRs
-   never kicked): stop it before §7 and list the unkicked keys in the
-   report, as the next run's first kicks.
+   Do not kick CI by hand after a review: approve the PR and leave its CI to
+   the monitor (§6b), which starts at most ten approved PRs at a time and
+   never refreshes a green one. Refreshing about 100 at once on 2026-12-28
+   filled the queue for a day, 26 of them already green (#5886), and 38
+   approved PRs kicked in two waves on 2026-12-21 were cancelled and sat red
+   for a week. `kick_ci.py <n>` (update-branch, approve the waiting runs,
+   carry the clean review to the new head) stays for one PR the monitor
+   names. Start any background job with Bash `run_in_background`, never a
+   trailing `&`.
    Every walk runs on the light setup (review-pr, "Light stack by
    default"); walk the PRs that need the FHIR server or the Bridge together,
    so the full setup is up once and briefly.
@@ -899,12 +887,53 @@ notice ends the wait. Then for each key:
   dozens of both patterns, so the config question went to the user in G).
 - Read the queue before every `wait-ci`, the first included:
   `gh api "repos/<repo>/actions/runs?status=queued&per_page=1" --jq .total_count`.
-  Over about 150 queued, skip the wait and go to §7 once every key is
-  kicked; over about 100 after a first wait in which no key turned green,
-  go to §7 too. The approved PRs keep their approval and merge next run
+  Over about 150 queued, skip the wait and go to §7; over about 100 after a
+  first wait in which no key turned green, go to §7 too. The approved PRs
+  keep their approval and the monitor (§6b) merges them
   (2026-12-14: two 2-hour waits, 173 queued, none of 56 green;
   2026-12-17: one 2-hour wait from 171 queued, none of 92 green, the queue
   grew to 320).
+
+## 6b. Follow every approved PR until it merges (never stops with the run)
+
+User, 2026-12-28, on 67 approved PRs that nobody had looked at for a week:
+"continuously monitor a list of all approved PRs without more changes to
+ensure they all merge", and "the session should run continuously". An approval
+is not the end of the work; the merge is.
+
+Start it right after `standing_crs.py` in §1, with Bash `run_in_background`
+and `timeout: 7200000`, and keep it going through the whole run and after the
+report:
+
+```
+monitor_approved.py watch     # works the list every 20 minutes for one shift
+monitor_approved.py status    # one line per approved PR; changes nothing on GitHub
+```
+
+It merges each green PR through `prs.py merge-approved`, carries an approval
+over merges of develop, and restarts CI that was cancelled, failed on
+infrastructure, went stale or never ran, with at most `monitor.max_running`
+approved PRs in flight (`config.json`). Its completion notice is your next
+step, every time, without asking the user:
+
+- **`ATTENTION #n <why>`**: start `watch` again first (it does not repeat a
+  reason on the same head), then settle each one named:
+  - *new commits*: review the delta, `record --review clean --sha <head>
+    --delta minor|substantial`, approve the new head;
+  - *a check failed on this change*: read the log. A failure develop has
+    since fixed is one `kick_ci.py <n>`; anything else is fixed on the branch
+    (§5), a dependency bot PR closed (§3), a big PR's major problem sent back;
+  - *unresolved thread, conflict, change request*: §2a step 4 and §5;
+  - *no valid issue*: the user's decision, listed once in the report;
+  - *CI was started 3 times*: find out why before starting it again.
+- **`SHIFT OVER`**: start `watch` again.
+- **`ALL MERGED`**: say so and stop.
+
+End the run's report (§7) as usual while the watch goes on. Tell the user
+about it when something merged or needs them, not after every pass. It lives
+in this session: when the session closes it stops, so on a resume, or when the
+user says "monitor the approved PRs", start `watch` again; what it already did
+is in `monitor.json`.
 
 ## 7. Report and close the run
 
@@ -951,9 +980,9 @@ prs.py run-end      # stores each PR's state in the ledger for the next run
   10-minute foreground limit (2026-12-16: 95 PRs read, moved to the
   background mid-call): start it with `run_in_background` and act on its
   completion notice.
-- When the CI queue cannot clear in the session, end the run as soon as
-  every PR is reviewed and kicked: the next run's `merge-approved` merges
-  each approved PR whose checks turned green meanwhile (2026-12-07: 397 to
+- When the CI queue cannot clear in the run, end the run as soon as every PR
+  is reviewed: the monitor (§6b) goes on and merges each approved PR as its
+  checks turn green (2026-12-07: 397 to
   451 runs queued, 3 to 5 running).
 - **Issue link check** (user, 2026-12-02: "every other PR must have a link
   to the issue being worked on ... created or at least approved by a core

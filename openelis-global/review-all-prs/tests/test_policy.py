@@ -797,6 +797,54 @@ class Rules(unittest.TestCase):
         self.assertNotIn("update-branch\"", body)
         self.assertIn("--match-head-commit", body)
 
+    def test_monitor_follows_every_approved_pr(self):
+        def step(failure=None, now=NOW, **kw):
+            kw.setdefault("reviews", [review("mozzy11", "APPROVED", "sha2")])
+            pr = make_pr(**kw)
+            ci = policy.ci_state(pr["contexts"], RULES["required_checks"], now)
+            return policy.monitor_step(pr, ci, CFG, failure, now)[0]
+
+        def checks(**conclusions):
+            out = copy.deepcopy(GREEN)
+            for i, v in conclusions.items():
+                out[int(i[1:])].update({"status": "QUEUED", "conclusion": None} if v == "QUEUED" else {"conclusion": v})
+            return out
+
+        shard = {"name": "Backend shard 1", "status": "COMPLETED", "conclusion": "CANCELLED", "required": False, "at": DURING}
+        self.assertEqual(step(), "merge")
+        self.assertEqual(step(author={"__typename": "User", "login": "pmanko"}), "skip")
+        self.assertEqual(step(reviews=[review("maintainer1", "APPROVED", "sha2")]), "skip")
+        self.assertEqual(step(reviews=[review("mozzy11", "DISMISSED", "sha2")]), "skip")
+        self.assertEqual(step(reviews=[review("mozzy11", "APPROVED", "sha2"), review("other", "CHANGES_REQUESTED", "sha2")]), "person")
+        self.assertEqual(step(mergeable="CONFLICTING"), "person")
+        self.assertEqual(step(unresolved_threads=1), "person")
+        self.assertEqual(step(reviews=[review("mozzy11", "APPROVED", "sha1")]), "person")
+        merged_base = [{"oid": "sha1", "headline": "fix", "parents": 1}, {"oid": "sha2", "headline": "Merge branch 'develop' into x", "parents": 2}]
+        self.assertEqual(step(reviews=[review("mozzy11", "APPROVED", "sha1")], commits=merged_base), "carry")
+        self.assertEqual(step(contexts=checks(c0="QUEUED")), "running")
+        self.assertEqual(step(contexts=checks(c0="FAILURE") + [shard]), "start")
+        report = dict(shard, name="Backend shard report", conclusion="FAILURE")
+        self.assertEqual(step(contexts=checks(c0="FAILURE") + [shard, report]), "start")
+        self.assertEqual(step(contexts=checks(c0="FAILURE")), "inspect")
+        self.assertEqual(step(contexts=checks(c0="FAILURE"), failure="code"), "person")
+        self.assertEqual(step(contexts=checks(c0="FAILURE", c1="QUEUED"), failure="code"), "person")
+        self.assertEqual(step(contexts=checks(c0="FAILURE"), failure="infra"), "start")
+        self.assertEqual(step(contexts=checks(c0="FAILURE", c1="QUEUED"), failure="infra"), "running")
+        self.assertEqual(step(contexts=GREEN[:3]), "running")
+        self.assertEqual(step(contexts=GREEN[:3], now=datetime(2026, 11, 24, 13, 0, tzinfo=timezone.utc)), "start")
+        self.assertEqual(step(contexts=[]), "start")
+
+    def test_monitor_reads_a_merge_refusal(self):
+        self.assertEqual(policy.merge_skip_step("5 SKIP CI predates develop changes to java:result"), "start")
+        self.assertEqual(policy.merge_skip_step("5 SKIP mergeable is UNKNOWN; GitHub merge state is UNKNOWN"), "running")
+        self.assertEqual(policy.merge_skip_step("5 SKIP CI predates develop changes to x; no valid issue (none)"), "person")
+        self.assertEqual(policy.merge_skip_step("5 FAILED something new"), "person")
+
+    def test_monitor_never_bypasses(self):
+        src = (ROOT / "scripts" / "monitor_approved.py").read_text().split('"""', 2)[2]
+        for flag in ("--admin", "--auto", '"merge"]', "pr merge"):
+            self.assertNotIn(flag, src)
+
     def test_merge_command_bypasses_only_for_low_risk(self):
         src = (ROOT / "scripts" / "prs.py").read_text()
         merge_src = src[src.index("def cmd_merge"):src.index("def _verify_evidence")]

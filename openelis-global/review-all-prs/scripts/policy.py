@@ -810,6 +810,93 @@ def approved_merge_blockers(live: dict, ci: dict, cfg: dict, overlap: list[str] 
     return out
 
 
+# ------------------------------------------------------- approved PR monitor
+
+# Jobs that only repeat what other jobs did: with their shards cancelled, #5629's "Backend shard report"
+# failed on "produced no test reports" (2026-12-28).
+CHECKPOINT_RE = re.compile(r"checkpoint|shard report|\bgate\b", re.I)
+
+
+def red_kind(contexts: list[dict]) -> str | None:
+    """None (nothing red) | cancelled (only cancelled jobs and the checkpoints they pulled down) | failed."""
+    newest: dict[str, dict] = {}
+    for c in contexts:
+        if c["status"] == "COMPLETED" and (c.get("at") or "") >= (newest.get(c["name"], {}).get("at") or ""):
+            newest[c["name"]] = c
+    bad = [c for c in newest.values() if c.get("conclusion") not in OK_CONCLUSIONS]
+    if not bad:
+        return None
+    failed = [c for c in bad if c.get("conclusion") == "FAILURE"]
+    if all(CHECKPOINT_RE.search(c["name"]) for c in failed) and len(failed) < len(bad):
+        return "cancelled"
+    return "failed"
+
+
+def monitor_step(live: dict, ci: dict, cfg: dict, failure: str | None = None, now: datetime | None = None) -> tuple[str, str]:
+    """What the approved-PR monitor does next with one PR: (step, why).
+
+    skip     not ours to touch, or no standing approval of ours
+    person   the session has to read something: conflict, change request, thread, new commits, real failure
+    carry    only base merges landed since the approval: carry the review, approve the new head
+    inspect  a check failed and nobody has read why yet (failure is None)
+    running  checks are queued or running
+    start    CI has to run again: cancelled, infrastructure, or never reported
+    merge    everything is green: hand it to merge-approved, which applies the full gate
+    """
+    if exclusion_reason(live["author"], cfg):
+        return "skip", "excluded author"
+    if live.get("state") != "OPEN" or live.get("isDraft"):
+        return "skip", "not open" if live.get("state") != "OPEN" else "draft"
+    me = norm_login(cfg["self_login"])
+    mine = [r for r in sorted(live.get("reviews") or [], key=lambda r: r.get("submittedAt") or "")
+            if norm_login((r.get("author") or {}).get("login")) == me
+            and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
+    if not mine or mine[-1]["state"] != "APPROVED":
+        return "skip", "no standing approval of yours"
+    standing = standing_change_requests(live)
+    if standing:
+        return "person", "changes requested by " + ", ".join(standing)
+    if live.get("mergeable") == "CONFLICTING":
+        return "person", "conflicts with develop"
+    if live.get("unresolved_threads"):
+        return "person", f"{live['unresolved_threads']} unresolved review thread(s)"
+    delta = commit_delta(live, (mine[-1].get("commit") or {}).get("oid") or "", set())
+    if delta == "base-merges":
+        return "carry", "only merges of develop since the approval"
+    if delta != "none":
+        return "person", f"new commits since the approval ({delta}): review them"
+    going = any(c["status"] != "COMPLETED" for c in live["contexts"])
+    red = red_kind(live["contexts"])
+    if red == "failed":
+        if failure is None:
+            return "inspect", "a check failed"
+        if failure == "code":
+            return "person", "a check failed on this change"
+    if going:
+        return "running", "checks queued or running"
+    if red:
+        return "start", "cancelled" if red == "cancelled" else "infrastructure failure"
+    if ci["state"] == "green":
+        return "merge", "every check is green"
+    stamps = [c["at"] for c in live["contexts"] if c.get("at")]
+    quiet = cfg["monitor"]["missing_check_hours"]
+    if stamps and now and (now - parse_time(max(stamps))).total_seconds() < quiet * 3600:
+        return "running", "a required check has not reported yet"
+    return "start", "a required check never ran"
+
+
+def merge_skip_step(reason: str) -> str:
+    """What a merge-approved SKIP means for the monitor: start | running | person."""
+    if any(t in reason for t in ("draft", "changes requested", "unresolved", "CONFLICTING", "no valid issue",
+                                 "open issue", "excluded", "head moved", "no standing approval", "checks failing")):
+        return "person"
+    if any(t in reason for t in ("CI predates", "CI last ran", "is BEHIND")):
+        return "start"
+    if any(t in reason for t in ("is UNKNOWN", "checks pending")):
+        return "running"
+    return "person"
+
+
 def split_bypass(blockers: list[dict], category: str, cfg: dict) -> tuple[list[dict], list[dict]]:
     """(hard, bypassed). Low-risk maintenance may merge past branch-protection
     rules when low_risk.bypass_protection is on (user decision, 2026-11-23).

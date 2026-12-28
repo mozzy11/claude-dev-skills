@@ -27,6 +27,14 @@
   "deep_review_budget": 10000,
   "ci_wait_minutes": 120,
   "ci_max_age_days": 14,
+  "monitor": {
+    "max_running": 10,
+    "every_minutes": 20,
+    "shift_minutes": 110,
+    "missing_check_hours": 6,
+    "rerun_within_hours": 24,
+    "max_starts": 3
+  },
   "low_risk": {
     "bypass_protection": true,
     "translation_bots": ["openelis-bot"],
