@@ -75,6 +75,18 @@ of the run failed this way); if a shortcut is wanted, use a function,
 Read other repositories (openelis-docker, the analyzer bridge) with `gh api` or
 their local clones, under the same rule.
 
+- **Read everything the thread and its linked issue name before drafting.**
+  Read the issue body and all its comments, and list every class, file and
+  folder they mention. Open each one in full with `git show`, including the
+  sibling classes of a named folder (each country profile, the admin half as
+  well as the form half), and trace who uses it. A grep for two fields is not
+  a reading. Each named item is then answered in the reply or knowingly left
+  out (2026-12-28, thread 2629: the issue covered `DefaultFormFields` and
+  `DefaultAdminFormFields`; the first draft skipped the admin half and the
+  user had to ask "have you read the entire issue and the formfields").
+- Words of quantity ("only", "a few", "nothing uses it") need a count from the
+  search output. The same draft said "a few" fields still affect the backend
+  when the search showed more than ten.
 - Test each claim a contributor makes about the code ("this fails with a 403",
   "this list is hardcoded"). A wrong premise gets a short, friendly correction
   with the reason in one clause, so they do not build the wrong thing.
@@ -141,6 +153,13 @@ inside a code block. The user selects the rendered text, copies it and pastes
 it into Discourse, which keeps the bold labels, the bullets, the inline code and
 the clickable links. A code block's copy button gives raw markdown, which pasted
 literal `**` into the forum twice before this rule existed.
+
+**Every revision is the whole reply again.** When a question or correction from
+the user changes the text, send the complete updated reply as its own message,
+never replacement bullets or "change X to Y" for the user to merge. If the user
+also asked something, answer it in one or two lines before a tool call, then
+end with the full reply alone (2026-12-28, thread 2629: the user got two
+replacement edits and had to ask "give me one response please").
 
 Nothing else in the message: no "Written for" line, no notes or caveats, no
 account of what you read. A recommendation that departs from the spec is

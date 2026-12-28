@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-28 500158251807 (user instruction, Talk thread 2629)
+- reply-openelis-talk §3: open in full every class and folder the thread and its issue name before drafting, siblings and admin half included; quantity words need a count. Evidence: the user, "have you read the entire issue and the formfields"; the first draft left out `AdminFormFields` and said "a few" for more than ten fields.
+- reply-openelis-talk §6: every revision is the whole reply again, never edits to merge. Evidence: the user, "give me one response please".
+
 ## 2026-12-28 queue scan before a Talk reply: headless review-pr #5872 (bddfbe24), #5854 r5 (c327d5c7)
 - No skill change. Signals scanned, transcripts not read in full; no user correction in either. The tool errors are CI log output and two one-off Playwright walk errors.
 
