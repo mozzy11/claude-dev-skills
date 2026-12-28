@@ -1,5 +1,9 @@
 # Skill changelog
 
+## 2026-12-28 queue scan before a Talk reply: 03b15014 (thread 2608), 4a132711 (thread 2629)
+- No further skill change. Signals scanned, transcripts not read in full; every user correction in them is already in the two entries below, applied in-session.
+- Permission log: two `cd <dir>; ...` chains the rules already forbid (use `git -C`). Log cleared.
+
 ## 2026-12-28 (user instruction, Talk thread 2608)
 - reply-openelis-talk §1: every post, screenshot, attachment and link is opened before drafting; new `scripts/fetch_thread.py` downloads them and lists what to open. Evidence: the first reply went out with none of the six screenshots opened; the user, "you must read each and eeyr thing on the talk post".
 - reply-openelis-talk §1: fetch the thread again before a revision. Evidence: the first draft was already posted when the user asked for a new one.
