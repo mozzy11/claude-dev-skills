@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-28 queue scan before a Talk reply: headless review-pr #5872 (bddfbe24), #5854 r5 (c327d5c7)
+- No skill change. Signals scanned, transcripts not read in full; no user correction in either. The tool errors are CI log output and two one-off Playwright walk errors.
+
 ## 2026-12-28 f25e0123 (review-all-prs run 20261228-113105, reviewed through 2026-12-28T13:45Z) and headless review-pr #5854 r4 (7868fcd2)
 - `prs.py review --event approve` refuses while the ledger holds an open issue on the PR (`policy.open_issues`, tested). Evidence: #5603 was approved with I2, a product decision, still open; the approval had to be dismissed.
 - `prs.py merge-approved` skips a PR with an open ledger issue: #5371 and #5444 still carried an approval from before their issue was found, and green CI alone would have merged them.
