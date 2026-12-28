@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-28 queue scan before a Talk reply: headless review-pr #5854 r6 (0ef3bd24), Talk reply thread 2533 (a5ec4a0c)
+- No skill change. Signals scanned, transcripts not read in full; no user correction in either. The one blocked call was the hook that allows one browser call per tool block. Permission log empty.
+
 ## 2026-12-28 queue scan before a Talk reply: 03b15014 (thread 2608), 4a132711 (thread 2629)
 - No further skill change. Signals scanned, transcripts not read in full; every user correction in them is already in the two entries below, applied in-session.
 - Permission log: two `cd <dir>; ...` chains the rules already forbid (use `git -C`). Log cleared.
