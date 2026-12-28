@@ -506,13 +506,20 @@ the Bridge is stopped.
     unwanted containers unless needed"; first asked 2026-12-09). Start the dev
     stack only with `scripts/dev-stack up --setup light` (database, webapp,
     front end, proxy); a bare `dev-stack up` starts the full stack.
-    - Reuse a running stack first; never start a second one beside it when it
-      can serve the test.
+    - Reuse a running stack first, but only as a light one. At every live test
+      and after every resume, run `docker ps`; when no step in hand needs them,
+      stop and remove the stack's FHIR, Bridge and simulator containers by
+      name (`docker stop` then `docker rm`; the volumes stay). A full stack
+      left running is an extra container (2026-12-28: the shared stack ran
+      FHIR for 42 hours through reflex and calculated value work that never
+      used it; the user: "always run the light dev stack unless you need the
+      fhir server"). Never start a second stack beside one that can serve the
+      test.
     - Go full (`--setup full`) only when the change or the walk needs the FHIR
       server, the Analyzer Bridge or the analyzer simulator: electronic orders,
       referrals, EQA exchange, shipments, client registry, analyzers. Say which
-      one in the status line, and run `up --setup light` again when that part
-      is done.
+      one in the status line, and when that part is done remove those
+      containers at once (by name, as above) or run `up --setup light` again.
     - A stack another live session is using stays as it is; message that
     session (`SendMessage`), never the user.
   - Docker memory: when a stack you need does not fit, never wait on another
@@ -1324,8 +1331,11 @@ created, volumes must be removed and deleted after using it in a session
 ... apart from the default dev stack ... including images, containers,
 volumes, cache"). The default dev stack is the `scripts/dev-stack` project
 (`oe2-*-dev`): its develop images, the base images its compose file uses,
-and its containers, volumes and networks. They stay. Everything else goes
-the moment its test ends:
+and its containers, volumes and networks. They stay, except its FHIR,
+Bridge and simulator containers, which stay only while a step needs them
+("Light stack by default"). Everything else goes the moment the step that
+used it ends, not at the end of the issue or the session (user, 2026-12-28:
+"clear any container as soon as you finish using it"):
 - light and isolated stacks, stopped containers included;
 - walk helpers such as an EMR HAPI, OpenMRS or MariaDB, with their volumes
   and networks (`compose down -v`);

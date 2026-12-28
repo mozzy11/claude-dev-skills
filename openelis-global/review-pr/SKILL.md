@@ -703,13 +703,20 @@ Run these before reading logic:
   unwanted containers unless needed"; first asked 2026-12-09). Start the dev
   stack only with `scripts/dev-stack up --setup light` (database, webapp,
   front end, proxy); a bare `dev-stack up` starts the full stack.
-  - Reuse a running stack first; never start a second one beside it when it
-    can serve the test.
+  - Reuse a running stack first, but only as a light one. At every live test
+    and after every resume, run `docker ps`; when no step in hand needs them,
+    stop and remove the stack's FHIR, Bridge and simulator containers by
+    name (`docker stop` then `docker rm`; the volumes stay). A full stack
+    left running is an extra container (2026-12-28: the shared stack ran
+    FHIR for 42 hours through reflex and calculated value work that never
+    used it; the user: "always run the light dev stack unless you need the
+    fhir server"). Never start a second stack beside one that can serve the
+    test.
   - Go full (`--setup full`) only when the change or the walk needs the FHIR
     server, the Analyzer Bridge or the analyzer simulator: electronic orders,
     referrals, EQA exchange, shipments, client registry, analyzers. Say which
-    one in the status line, and run `up --setup light` again when that part
-    is done.
+    one in the status line, and when that part is done remove those
+    containers at once (by name, as above) or run `up --setup light` again.
   - A stack another live session is using stays as it is; message that
     session (`SendMessage`), never the user.
 - **The served WAR must match the head.** Compare the WAR's time with the
