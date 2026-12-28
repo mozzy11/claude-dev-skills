@@ -818,6 +818,8 @@ class Rules(unittest.TestCase):
         src = (ROOT / "scripts" / "prs.py").read_text()
         review_src = src[src.index("def cmd_review"):src.index("def cmd_dismiss")]
         self.assertLess(review_src.index("policy.open_issues"), review_src.index('gh(["pr", "review"'))
+        merge_src = src[src.index("def cmd_merge_approved"):src.index("def cmd_wait_ci")]
+        self.assertLess(merge_src.index("policy.open_issues"), merge_src.index("if blockers:"))
 
     def test_ui_change_on_valid_issue_needs_screenshots(self):
         """User, 2026-12-24: screenshots on the approval of a valid PR with a valid issue that changes the UI."""

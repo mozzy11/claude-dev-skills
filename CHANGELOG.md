@@ -2,6 +2,7 @@
 
 ## 2026-12-28 f25e0123 (review-all-prs run 20261228-113105, reviewed through 2026-12-28T13:45Z) and headless review-pr #5854 r4 (7868fcd2)
 - `prs.py review --event approve` refuses while the ledger holds an open issue on the PR (`policy.open_issues`, tested). Evidence: #5603 was approved with I2, a product decision, still open; the approval had to be dismissed.
+- `prs.py merge-approved` skips a PR with an open ledger issue: #5371 and #5444 still carried an approval from before their issue was found, and green CI alone would have merged them.
 - `red_checks.py classify` reads four PRs at a time (19 PRs outlasted a 280 s limit) and knows Playwright's failure summary: #5652's own two failing specs were called INFRA.
 - `kick_ci.py` no longer waits five minutes for a new head when the branch already holds develop (1700985).
 - review-all-prs §7: `undecided.py --decide` may run beside a kick wave, since `prs.py` locks per command.

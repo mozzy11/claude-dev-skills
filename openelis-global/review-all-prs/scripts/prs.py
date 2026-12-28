@@ -1397,6 +1397,9 @@ def cmd_merge_approved(args, cfg, st):
         ci = policy.ci_state(live["contexts"], rules["required_checks"], now_utc())
         blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green" else None)
         entry0 = ledger_now.get(key) or {}
+        still_open = policy.open_issues(entry0)
+        if still_open:
+            blockers.append(f"open issue(s) in the ledger: {'; '.join(still_open)}")
         category, _, _ = category_for(live, cfg, run_prs.get(key) or {}, entry0)
         if policy.needs_issue(category, cfg, live["author"]):
             v = issue_verdict(live, cfg, entry0, ledger.get("issues"))
