@@ -507,6 +507,18 @@ def open_issues(entry: dict) -> list[str]:
             if i.get("status") == "open"]
 
 
+def standing_approval(reviews: list[dict] | None, me: str) -> dict | None:
+    """The approval by `me` that still stands: the latest decisive review, when it approves.
+
+    Comments and thread replies after it do not count, and neither does a new review request.
+    GitHub's latestReviews field drops the approval in both cases (#5617 and #5590, 2026-12-29).
+    """
+    mine = [r for r in sorted(reviews or [], key=lambda r: r.get("submittedAt") or "")
+            if norm_login((r.get("author") or {}).get("login")) == norm_login(me)
+            and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
+    return mine[-1] if mine and mine[-1]["state"] == "APPROVED" else None
+
+
 def standing_change_requests(pr: dict) -> list[str]:
     """Reviewers, ours included, whose latest decisive review requests changes.
 
@@ -847,11 +859,8 @@ def monitor_step(live: dict, ci: dict, cfg: dict, failure: str | None = None, no
         return "skip", "excluded author"
     if live.get("state") != "OPEN" or live.get("isDraft"):
         return "skip", "not open" if live.get("state") != "OPEN" else "draft"
-    me = norm_login(cfg["self_login"])
-    mine = [r for r in sorted(live.get("reviews") or [], key=lambda r: r.get("submittedAt") or "")
-            if norm_login((r.get("author") or {}).get("login")) == me
-            and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
-    if not mine or mine[-1]["state"] != "APPROVED":
+    approval = standing_approval(live.get("reviews"), cfg["self_login"])
+    if not approval:
         return "skip", "no standing approval of yours"
     standing = standing_change_requests(live)
     if standing:
@@ -860,7 +869,7 @@ def monitor_step(live: dict, ci: dict, cfg: dict, failure: str | None = None, no
         return "person", "conflicts with develop"
     if live.get("unresolved_threads"):
         return "person", f"{live['unresolved_threads']} unresolved review thread(s)"
-    delta = commit_delta(live, (mine[-1].get("commit") or {}).get("oid") or "", set())
+    delta = commit_delta(live, (approval.get("commit") or {}).get("oid") or "", set())
     if delta == "base-merges":
         return "carry", "only merges of develop since the approval"
     if delta != "none":

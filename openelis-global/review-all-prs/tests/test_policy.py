@@ -943,6 +943,23 @@ class Rules(unittest.TestCase):
         src = (ROOT / "scripts" / "prs.py").read_text()
         self.assertIn("check_review.py", src[src.index("def _check_body"):src.index("def cmd_review")])
 
+    def test_approval_survives_a_later_comment_and_a_new_review_request(self):
+        def review(at, state, who="mozzy11"):
+            return {"author": {"login": who}, "state": state, "submittedAt": at}
+        approved = review("2026-12-28T18:46:28Z", "APPROVED")
+        replied = [approved, review("2026-12-28T19:15:20Z", "COMMENTED")]
+        self.assertEqual(policy.standing_approval(replied, "mozzy11"), approved)
+        for later in ("CHANGES_REQUESTED", "DISMISSED"):
+            self.assertIsNone(policy.standing_approval([review("2026-12-28T20:00:00Z", later), approved], "mozzy11"))
+        self.assertIsNone(policy.standing_approval([review("2026-12-28T18:46:28Z", "APPROVED", "someone")], "mozzy11"))
+        self.assertIsNone(policy.standing_approval(None, "mozzy11"))
+        listed = json.dumps([{"number": 5617, "reviews": replied}, {"number": 1, "reviews": []}])
+        real, prs.gh = prs.gh, lambda args, **kw: listed
+        try:
+            self.assertEqual(prs._my_approved_open_prs("o/r", "mozzy11"), [5617])
+        finally:
+            prs.gh = real
+
 
 if __name__ == "__main__":
     unittest.main()

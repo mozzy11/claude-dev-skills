@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-29 f25e0123 (found while monitoring)
+- `merge-approved` and the approved-PR monitor find approvals through `policy.standing_approval` (tested) instead of GitHub's `latestReviews`, which drops an approval once its reviewer comments again or is asked for another review. Evidence: #5617 and #5590 had left the list with their approvals standing.
+
 ## 2026-12-28 e48aea (user instruction, Talk thread 2612)
 - review-all-prs §6b, new `scripts/monitor_approved.py` (rules in `policy.monitor_step`, tested): every approved PR is followed in the session until it merges. Evidence: the user, "do you ever follow up the previous approved Prs to ensure their ci runs ??" and "the session should run contiounlys"; 153 approved PRs were open, 43 of them red only from runs cancelled a week before.
 - review-all-prs §2a: no more CI waves after a review; at most ten approved PRs in flight, a green one is never refreshed. Evidence: #5886, about 100 refreshed at once and a queue of 440 runs.

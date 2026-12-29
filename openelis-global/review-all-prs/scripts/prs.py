@@ -1362,9 +1362,8 @@ def cmd_approve_runs(args, cfg, st):
 
 
 def _my_approved_open_prs(repo: str, me: str) -> list[int]:
-    out = gh(["pr", "list", "--repo", repo, "--state", "open", "--limit", "500", "--json", "number,latestReviews",
-              "--jq", f'.[]|select([.latestReviews[]|select(.author.login=="{me}" and .state=="APPROVED")]|length>0)|.number'])
-    return sorted(int(n) for n in (out or "").split())
+    out = gh(["pr", "list", "--repo", repo, "--state", "open", "--limit", "500", "--json", "number,reviews"])
+    return sorted(pr["number"] for pr in json.loads(out or "[]") if policy.standing_approval(pr["reviews"], me))
 
 
 def cmd_merge_approved(args, cfg, st):
