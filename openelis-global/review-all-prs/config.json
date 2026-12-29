@@ -28,7 +28,8 @@
   "ci_wait_minutes": 120,
   "ci_max_age_days": 14,
   "monitor": {
-    "max_running": 10,
+    "max_running": 200,
+    "updated_since": "2026-12-28T11:00:00Z",
     "every_minutes": 20,
     "shift_minutes": 110,
     "missing_check_hours": 6,

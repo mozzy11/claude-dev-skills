@@ -894,6 +894,16 @@ def monitor_step(live: dict, ci: dict, cfg: dict, failure: str | None = None, no
     return "start", "a required check never ran"
 
 
+def updated_once(base_date: str | None, cfg: dict) -> bool:
+    """True when the branch holds develop as of monitor.updated_since: it had its one update.
+
+    User, 2026-12-29: "rebase all the approved PRs ... once, and once their ci pass, just merge all of
+    them without rebasing each of them after a merge". An unknown date is False, so the freshness rule stays.
+    """
+    since = cfg["monitor"].get("updated_since")
+    return bool(since and base_date and parse_time(base_date) >= parse_time(since))
+
+
 def merge_skip_step(reason: str) -> str:
     """What a merge-approved SKIP means for the monitor: start | running | person."""
     if any(t in reason for t in ("draft", "changes requested", "unresolved", "CONFLICTING", "no valid issue",

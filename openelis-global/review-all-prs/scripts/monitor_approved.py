@@ -10,8 +10,8 @@ needed a day (#5886). So each pass (policy.monitor_step decides, the numbers are
 
   merge    a green PR goes through `prs.py merge-approved`, before anything new is started
   carry    a head moved only by merges of develop keeps its review and gets the approval again
-  start    cancelled, infrastructure-red, stale or never-run CI starts again, at most max_running
-           approved PRs in flight; a green PR is never refreshed unless the merge gate asks for it
+  start    a branch older than updated_since is updated onto develop, once; after that cancelled or
+           infrastructure-red CI is only rerun, and a green PR merges although develop moved since
   person   everything else is printed once per head as ATTENTION, and the watch ends so the session acts
 
 The last line says what to do: ATTENTION (act, then watch again), SHIFT OVER (watch again), ALL MERGED.
@@ -37,6 +37,9 @@ import red_checks  # noqa: E402
 
 BODY = ("My approval still stands. The commits since then only merge develop into this branch, and your change is the "
         "same as the one I reviewed at {sha}. It merges once the checks are green.\n")
+
+
+ONCE = "its one update onto develop"
 
 
 def tool(name, *args):
@@ -108,6 +111,11 @@ class Monitor:
             kind, lines = failure_of(live)
             note["failure"] = {"head": live["headRefOid"], "at": stamp, "kind": kind, "lines": lines}
             step, why = policy.monitor_step(live, ci, self.cfg, kind, prs.now_utc())
+        if step in ("merge", "carry", "start", "running"):
+            if note.get("base_of") != live["headRefOid"] or not note.get("base"):
+                note.update(base_of=live["headRefOid"], base=prs.base_date(live))
+            if note["base"] and not policy.updated_once(note["base"], self.cfg):
+                return "start", ONCE
         return step, why
 
     def survey(self):
@@ -159,7 +167,7 @@ class Monitor:
     def start(self, live, why):
         """Run the CI again. Returns a reason when a person is needed, else None."""
         n, note = live["number"], self.note(live["number"])
-        if note.get("starts", 0) >= self.m["max_starts"]:
+        if why != ONCE and note.get("starts", 0) >= self.m["max_starts"]:
             return f"CI was started {note['starts']} times and it is still not merged ({why})"
         note["starts"] = note.get("starts", 0) + 1
         self.save()

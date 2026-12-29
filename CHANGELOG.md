@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-29 f25e0123 (user instruction)
+- review-all-prs §6b: an approved PR is updated onto develop once (`monitor.updated_since`, `policy.updated_once`, tested), then merges on green without another update; `max_running` 10 to 200. Evidence: the user, "rebase all the approved PRs ... once ... just merge all of them without rebasing each of them after a merge".
+
 ## 2026-12-29 f25e0123 (found while monitoring)
 - `merge-approved` and the approved-PR monitor find approvals through `policy.standing_approval` (tested) instead of GitHub's `latestReviews`, which drops an approval once its reviewer comments again or is asked for another review. Evidence: #5617 and #5590 had left the list with their approvals standing.
 

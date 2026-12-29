@@ -840,6 +840,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(policy.merge_skip_step("5 SKIP CI predates develop changes to x; no valid issue (none)"), "person")
         self.assertEqual(policy.merge_skip_step("5 FAILED something new"), "person")
 
+    def test_one_update_onto_develop(self):
+        since = CFG["monitor"]["updated_since"]
+        self.assertTrue(policy.updated_once(since, CFG))
+        self.assertFalse(policy.updated_once("2026-12-21T16:00:00Z", CFG))
+        self.assertFalse(policy.updated_once(None, CFG))
+        self.assertFalse(policy.updated_once("2027-01-01T00:00:00Z", {"monitor": {}}))
+
     def test_monitor_never_bypasses(self):
         src = (ROOT / "scripts" / "monitor_approved.py").read_text().split('"""', 2)[2]
         for flag in ("--admin", "--auto", '"merge"]', "pr merge"):

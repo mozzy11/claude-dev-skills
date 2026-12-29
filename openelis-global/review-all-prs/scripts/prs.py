@@ -165,6 +165,12 @@ def develop_overlap_for(live: dict) -> list[str]:
     return policy.develop_overlap([f["path"] for f in live.get("files") or []], changed)
 
 
+def base_date(live: dict) -> str | None:
+    """Commit date of the newest base branch commit this PR's head holds."""
+    cmp = rest(f"repos/{live['repo']}/compare/{live['baseRefName']}...{live['headRefOid']}", check=False) or {}
+    return (((cmp.get("merge_base_commit") or {}).get("commit") or {}).get("committer") or {}).get("date")
+
+
 def prs_naming(repo: str, issue: int, besides: int) -> tuple[list[int], list[int]]:
     """(open, merged) PRs other than `besides` that name `issue` in their title or as fixed or partial work."""
     found = rest(f"search/issues?q=repo:{repo}+is:pr+{issue}&per_page=100", check=False) or {}
@@ -1369,6 +1375,7 @@ def _my_approved_open_prs(repo: str, me: str) -> list[int]:
 def cmd_merge_approved(args, cfg, st):
     """Merge, one at a time, every open PR your standing approval covers (policy.approved_merge_blockers).
 
+    A branch that had its one update (policy.updated_once) merges on green although develop moved since.
     No update-branch, no rerun and no protection bypass between merges: a PR
     that GitHub reports BEHIND or BLOCKED after an earlier merge is skipped
     with that reason, never rebased. Every PR is re-fetched just before its
@@ -1394,7 +1401,8 @@ def cmd_merge_approved(args, cfg, st):
             live = fetch_live(repo, number)
         rules = branch_rules(repo, live["baseRefName"])
         ci = policy.ci_state(live["contexts"], rules["required_checks"], now_utc())
-        blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green" else None)
+        blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green"
+                                                  and not policy.updated_once(base_date(live), cfg) else None)
         entry0 = ledger_now.get(key) or {}
         still_open = policy.open_issues(entry0)
         if still_open:
