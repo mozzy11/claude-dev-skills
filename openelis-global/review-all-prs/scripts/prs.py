@@ -1375,7 +1375,8 @@ def _my_approved_open_prs(repo: str, me: str) -> list[int]:
 def cmd_merge_approved(args, cfg, st):
     """Merge, one at a time, every open PR your standing approval covers (policy.approved_merge_blockers).
 
-    A branch that had its one update (policy.updated_once) merges on green although develop moved since.
+    A PR of the temporary backlog list that had its one update (policy.updated_once) merges on green
+    although develop moved since; every other PR keeps the freshness rule.
     No update-branch, no rerun and no protection bypass between merges: a PR
     that GitHub reports BEHIND or BLOCKED after an earlier merge is skipped
     with that reason, never rebased. Every PR is re-fetched just before its
@@ -1402,7 +1403,7 @@ def cmd_merge_approved(args, cfg, st):
         rules = branch_rules(repo, live["baseRefName"])
         ci = policy.ci_state(live["contexts"], rules["required_checks"], now_utc())
         blockers = policy.approved_merge_blockers(live, ci, cfg, develop_overlap_for(live) if ci["state"] == "green"
-                                                  and not policy.updated_once(base_date(live), cfg) else None)
+                                                  and not policy.updated_once(number, base_date(live), cfg) else None)
         entry0 = ledger_now.get(key) or {}
         still_open = policy.open_issues(entry0)
         if still_open:

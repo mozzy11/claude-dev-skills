@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-30 f25e0123 (user correction)
+- review-all-prs §6b: the one update without a later refresh is temporary, limited to the PRs listed in `monitor.backlog` (`policy.in_backlog`, tested); all others keep the freshness rule and `max_running` 10. Evidence: the user, "dont create the no rebase as a rule, its just a temporaly fix to clear the current backlog".
+
 ## 2026-12-29 f25e0123 (user instruction)
 - review-all-prs §6b: an approved PR is updated onto develop once (`monitor.updated_since`, `policy.updated_once`, tested), then merges on green without another update; `max_running` 10 to 200. Evidence: the user, "rebase all the approved PRs ... once ... just merge all of them without rebasing each of them after a merge".
 

@@ -894,14 +894,30 @@ def monitor_step(live: dict, ci: dict, cfg: dict, failure: str | None = None, no
     return "start", "a required check never ran"
 
 
-def updated_once(base_date: str | None, cfg: dict) -> bool:
-    """True when the branch holds develop as of monitor.updated_since: it had its one update.
+def in_backlog(number: int, cfg: dict) -> bool:
+    """True for a PR of the temporary backlog list, monitor.backlog.prs.
+
+    User, 2026-12-30: "dont create the no rebase as a rule, its just a temporary fix to clear the current
+    backlog". Every other PR keeps the freshness rule.
+    """
+    return number in ((cfg["monitor"].get("backlog") or {}).get("prs") or ())
+
+
+def updated_once(number: int, base_date: str | None, cfg: dict) -> bool:
+    """True when a backlog PR holds develop as of backlog.updated_since: it had its one update.
 
     User, 2026-12-29: "rebase all the approved PRs ... once, and once their ci pass, just merge all of
     them without rebasing each of them after a merge". An unknown date is False, so the freshness rule stays.
     """
-    since = cfg["monitor"].get("updated_since")
-    return bool(since and base_date and parse_time(base_date) >= parse_time(since))
+    if not in_backlog(number, cfg) or not base_date:
+        return False
+    return parse_time(base_date) >= parse_time(cfg["monitor"]["backlog"]["updated_since"])
+
+
+def max_running(numbers, cfg: dict) -> int:
+    """How many approved PRs may be in flight: the backlog's number while one of its PRs is open."""
+    m = cfg["monitor"]
+    return m["backlog"]["max_running"] if any(in_backlog(n, cfg) for n in numbers) else m["max_running"]
 
 
 def merge_skip_step(reason: str) -> str:

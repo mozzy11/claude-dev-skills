@@ -309,8 +309,8 @@ reason, and the final message names that count.
    missing, 2026-11-26); `kick_ci.py` now names a missing one, and a second
    kick fixes it.
    Do not kick CI by hand after a review: approve the PR and leave its CI to
-   the monitor (§6b), which updates a branch once and never refreshes a
-   green one. Refreshing about 100 at once on 2026-12-28
+   the monitor (§6b), which starts a few at a time and refreshes a green
+   one only when develop changed the same code. Refreshing about 100 at once on 2026-12-28
    filled the queue for a day, 26 of them already green (#5886), and 38
    approved PRs kicked in two waves on 2026-12-21 were cancelled and sat red
    for a week. `kick_ci.py <n>` (update-branch, approve the waiting runs,
@@ -916,15 +916,18 @@ infrastructure, went stale or never ran, with at most `monitor.max_running`
 approved PRs in flight (`config.json`). Its completion notice is your next
 step, every time, without asking the user:
 
-**One update, then merge on green** (user, 2026-12-29: "rebase all the
-approved PRs ... once, and once their ci pass, just merge all of them without
-rebasing each of them after a merge"). A branch that holds develop as of
-`monitor.updated_since` had its one update: it merges on green although
-develop moved since, and the "CI predates develop changes" rule of §0 does
-not apply to it in `merge-approved`. An older branch is updated once, all of
-them in the same pass. Move `updated_since` only when the user asks for
-another round. Because PRs then merge untested against each other, read
-develop's own CI after a batch of merges and fix what it shows first.
+**Temporary, for the 2026-12-30 backlog only: one update, then merge on
+green.** The user, 2026-12-29: "rebase all the approved PRs ... once, and once
+their ci pass, just merge all of them without rebasing each of them after a
+merge"; 2026-12-30: "dont create the no rebase as a rule, its just a temporary
+fix to clear the current backlog". It covers only the PRs listed in
+`monitor.backlog.prs` (`config.json`), with up to 200 in flight. Every other
+PR keeps the normal rules: the "CI predates develop changes" rule of §0, and
+`monitor.max_running` in flight. Never add a PR to the list without the user
+asking. When every listed PR is merged or closed, delete the `backlog` block
+and this paragraph. Merges stay one at a time, each re-read for conflicts,
+approval and checks just before it. Because backlog PRs merge untested against
+each other, read develop's own CI after a batch and fix what it shows first.
 
 - **`ATTENTION #n <why>`**: start `watch` again first (it does not repeat a
   reason on the same head), then settle each one named:

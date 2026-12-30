@@ -841,11 +841,21 @@ class Rules(unittest.TestCase):
         self.assertEqual(policy.merge_skip_step("5 FAILED something new"), "person")
 
     def test_one_update_onto_develop(self):
-        since = CFG["monitor"]["updated_since"]
-        self.assertTrue(policy.updated_once(since, CFG))
-        self.assertFalse(policy.updated_once("2026-12-21T16:00:00Z", CFG))
-        self.assertFalse(policy.updated_once(None, CFG))
-        self.assertFalse(policy.updated_once("2027-01-01T00:00:00Z", {"monitor": {}}))
+        since = "2026-12-28T11:00:00Z"
+        cfg = {"monitor": {"max_running": 10, "backlog": {"updated_since": since, "max_running": 200, "prs": [7]}}}
+        self.assertTrue(policy.updated_once(7, since, cfg))
+        self.assertFalse(policy.updated_once(7, "2026-12-21T16:00:00Z", cfg))
+        self.assertFalse(policy.updated_once(7, None, cfg))
+        self.assertEqual(policy.max_running([7, 8], cfg), 200)
+
+    def test_the_one_update_is_only_for_the_backlog(self):
+        since, later = "2026-12-28T11:00:00Z", "2027-01-01T00:00:00Z"
+        cfg = {"monitor": {"max_running": 10, "backlog": {"updated_since": since, "max_running": 200, "prs": [7]}}}
+        self.assertFalse(policy.updated_once(8, later, cfg))
+        self.assertEqual(policy.max_running([8], cfg), 10)
+        gone = {"monitor": {"max_running": 10}}
+        self.assertFalse(policy.updated_once(7, later, gone))
+        self.assertEqual(policy.max_running([7], gone), 10)
 
     def test_monitor_never_bypasses(self):
         src = (ROOT / "scripts" / "monitor_approved.py").read_text().split('"""', 2)[2]

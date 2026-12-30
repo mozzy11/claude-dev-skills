@@ -10,8 +10,8 @@ needed a day (#5886). So each pass (policy.monitor_step decides, the numbers are
 
   merge    a green PR goes through `prs.py merge-approved`, before anything new is started
   carry    a head moved only by merges of develop keeps its review and gets the approval again
-  start    a branch older than updated_since is updated onto develop, once; after that cancelled or
-           infrastructure-red CI is only rerun, and a green PR merges although develop moved since
+  start    cancelled, infrastructure-red or stale CI runs again. Temporary: a PR in config.json
+           "backlog" is updated onto develop once, then merges on green although develop moved since
   person   everything else is printed once per head as ATTENTION, and the watch ends so the session acts
 
 The last line says what to do: ATTENTION (act, then watch again), SHIFT OVER (watch again), ALL MERGED.
@@ -114,7 +114,8 @@ class Monitor:
         if step in ("merge", "carry", "start", "running"):
             if note.get("base_of") != live["headRefOid"] or not note.get("base"):
                 note.update(base_of=live["headRefOid"], base=prs.base_date(live))
-            if note["base"] and not policy.updated_once(note["base"], self.cfg):
+            if policy.in_backlog(live["number"], self.cfg) and note["base"] and not policy.updated_once(
+                    live["number"], note["base"], self.cfg):
                 return "start", ONCE
         return step, why
 
@@ -218,8 +219,9 @@ class Monitor:
             else:
                 running += 1
         started = 0
+        limit = policy.max_running([live["number"] for live, _, _ in rows], self.cfg)
         for live, why in todo:
-            if running + started >= self.m["max_running"]:
+            if running + started >= limit:
                 break
             bad = self.start(live, why)
             if bad:
