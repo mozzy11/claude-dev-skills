@@ -259,7 +259,11 @@ def main(argv):
     end = time.time() + mon.m["shift_minutes"] * 60
     while True:
         print(tool("prs.py", "run-start")[1].splitlines()[0], flush=True)
-        new, moving = mon.one_pass()
+        try:
+            new, moving = mon.one_pass()
+        except prs.GhError as err:
+            print(f"{prs.iso(prs.now_utc())} GitHub did not answer, trying again next pass: {err}", flush=True)
+            new, moving = 0, 1
         if new:
             print(f"ATTENTION: {new} PR(s) need you; act on them, then start the watch again")
             return 0

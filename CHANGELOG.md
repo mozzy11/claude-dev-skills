@@ -1,5 +1,8 @@
 # Skill changelog
 
+## 2026-12-30 f25e0123 (found while monitoring)
+- review-all-prs `monitor_approved.py`: a pass that loses GitHub is reported and tried again at the next pass instead of ending the watch. Evidence: one connection reset at 08:46Z stopped the monitor, and no approved PR was merged until 16:28Z.
+
 ## 2026-12-30 f25e0123 (user correction)
 - review-all-prs §6b: the one update without a later refresh is temporary, limited to the PRs listed in `monitor.backlog` (`policy.in_backlog`, tested); all others keep the freshness rule and `max_running` 10. Evidence: the user, "dont create the no rebase as a rule, its just a temporaly fix to clear the current backlog".
 
