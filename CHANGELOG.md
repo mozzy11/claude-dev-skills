@@ -1,5 +1,14 @@
 # Skill changelog
 
+## 2026-12-31 retro of the 27 queued sessions (2026-12-28 to 31: headless review-pr rounds of #5854 r7 to r13, #5924, #5944, #5948, #5952, #5954, #5968, #5988, #5990, plus the Talk reply of thread 2612) and d806adcf (#5990 r3, in-session)
+
+- review-pr §0: the one-browser-call hook denies an action and its own reading in one block most often (click or navigate, then console_messages, take_screenshot, evaluate or run_code). Evidence: ten denials across nine of these rounds, and one more in d806adcf.
+- review-pr §3: take a PR file's path from `git diff --name-only <base>...pr-<N>`; a second "did not match any files" means the path is built from the wrong root. Evidence: ten tries at one `git show pr-5924:...` read; `cat src/src/main/...` on #5854 r13.
+- review-pr §0: no `Q=<helper>; $Q` chain; the container goes in an inline `OE_DB_CONTAINER=` prefix. Evidence: that chain retried six times on #5854 r13.
+- review-pr §5: compose a review body with a quoted heredoc or python, never echoed on the command line. Evidence: `(eval):33: character not in range` on a body with a degree sign, #5854 r12, after the text was already written.
+- Memory hub_walks: a `page.route` armed after a component cached its list never fires (two probes on #5990 r3 read the cached list as proof); a `beforeunload` inside `run_code` loses the return but not the run, so re-read before repeating a write.
+- Queue: all 27 lines dropped, none had a user correction. Permission log: one line, a `gh` call already allowed; cleared.
+
 ## 2026-12-30 f25e0123 (found while monitoring)
 - review-all-prs `monitor_approved.py`: a pass that loses GitHub is reported and tried again at the next pass instead of ending the watch. Evidence: one connection reset at 08:46Z stopped the monitor, and no approved PR was merged until 16:28Z.
 
