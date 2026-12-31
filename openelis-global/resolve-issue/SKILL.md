@@ -254,7 +254,15 @@ the Bridge is stopped.
   CI shards: "youre really talking too much and i dint read all", "please i
   dont get i think youre confusing"). A message the user sends mid-turn
   (it arrives beside a tool result) is answered in your very next message,
-  before the next tool call. A session resumed after hours away (usage
+  before the next tool call: every question in it, each one by name. A
+  request's outcome is restated in the last message the user sees, and a
+  loop tick that follows an answer repeats its first line, since step notes
+  and tick statuses bury it (2026-12-28: OGC-1821 was filed within two
+  minutes and answered 23 minutes later after walk notes, a loop tick's
+  status landed on top, and the user wrote "you havent replied to this";
+  2026-12-30: "what waittign with the pending Prs", "like what the issues"
+  and "how can we get them merge overnight" got three shard notes and no
+  answer). A session resumed after hours away (usage
   limit, crash, restart) opens with the status block (done, in flight,
   next step), then re-checks the state (2026-11-30: both resumed sessions
   got "what are you working on now and what the status ??" within four
@@ -442,7 +450,11 @@ the Bridge is stopped.
     or the copy dir you pass it by hand (2026-12-18: an `rm -rf iso/be-1766r2
     && sed` chain prompted and deleted the shell's cwd; 2026-12-25: `rm -rf
     <scratchpad>/e10/t; JAVA_HOME=... bash iso-suite.sh ...` did both
-    again). Run the **full** backend suite
+    again). An abandoned run's copy, an inversion copy or a spare clone goes
+    with `claude-work/bin/rm-copies.sh <abs dir>...`: it stops what still
+    runs in the dir, keeps a dir another clone borrows objects from, and
+    never prompts (2026-12-31: `kill <pids>; C=<iso>; for d in ...; rm -rf
+    $C/$d` prompted). Run the **full** backend suite
     on the exact head before the first push of a PR — order-dependent
     failures are real here. A suite-only failure usually means a sibling
     fixture replaced a table the test reads (system_role, site_information,
@@ -799,7 +811,10 @@ each of which has bitten:
    saves with 20 to 30 s timeouts each hung the full 600 s). Inside that tool `URL`,
    `require` and `setTimeout` are undefined: hold a route with
    `await page.waitForTimeout(n)` (2026-12-18, OGC-1766: a `setTimeout` in a
-   `page.route` handler threw; review-pr already carries this rule). **Changed text goes under a new
+   `page.route` handler threw; review-pr already carries this rule). Since
+   2026-12-31 the one-browser-call hook denies such code outside
+   `page.evaluate` (52 calls in a4efc26c since 12-06: 38 threw, 14 failed
+   silently in a route handler or a response predicate). **Changed text goes under a new
    en.json key**: the regional bundles (`en_US`, `en_GB`) overlay changed keys
    until Transifex syncs, so the walk shows the old text (same day, the
    Validation part-validated toast; memory `project_i18n_regional_override`).
@@ -1212,6 +1227,19 @@ nohup "${CLAUDE_BIN:-/opt/homebrew/bin/claude}" -p "Use your review-pr skill: re
   Every extra word is bias; the PR and the code carry everything a reviewer is
   entitled to. Natural language is what fires the skill — its documented
   trigger is exactly "review PR <link>".
+- **No limits on its testing either.** Never "do not deploy", "do not swap
+  the WAR", "use the PR's screenshots and live notes", "review only commit
+  X", a "What changed" digest or "Questions worth settling". review-pr
+  deploys the head as its own `pr<N>` webapp beside the shared stack, so
+  another PR's WAR there is no reason; a full disk or Docker memory is
+  cleared first (memory feedback_memory_block_find_a_way). A review that
+  did not walk a UI change is not this round, and the PR does not merge on
+  it (2026-12-29 to 31, a4efc26c: #6005 and #6016 got "Decision: Approve"
+  with no browser call after "rely on the PR's live-walk evidence for the
+  UI" and "use the PR's screenshots and live notes for the UI"; #6010 and
+  #6023 stayed at "Decision: Comment", "You ruled out a WAR
+  swap, and the disk was too full for a separate stack"; all four merged;
+  #6028's round 5 prompt was 6,000 characters).
 - **Background it** and arm the §5 Monitor on its exit; it takes tens of
   minutes and recreates the shared dev stack, so run no live stack meanwhile.
 - **The action is the verdict, except on a self-review (user instruction,
@@ -1240,6 +1268,13 @@ nohup "${CLAUDE_BIN:-/opt/homebrew/bin/claude}" -p "Use your review-pr skill: re
   with the evidence instead of a fix (2026-12-02, #5268: "tb_method_test is
   varchar" came from setup SQL without changeset 2023092201; the cast and its
   test shipped, then were removed: one extra CI and E2E cycle).
+- A fix that changes which rows a step sees (rows filtered out, skipped or
+  re-parented) is new behaviour: `git grep` every service and DAO method
+  that reads those rows and walk each reader's flow before the next round,
+  never only the path the finding named (2026-12-31, #6028: rounds 2, 3
+  and 4 each found the gap the previous fix opened in another reader of
+  the aliquot rows, Sample Check acceptance, then resample and reject, then
+  the microbiology case; five rounds).
 - Fix every blocking finding, or reply on its thread with the concrete reason
   it does not apply — no silent dismissals. Reply to each thread saying what
   you did, and resolve only the threads you actually acted on. Resolve them
@@ -1298,7 +1333,8 @@ nohup "${CLAUDE_BIN:-/opt/homebrew/bin/claude}" -p "Use your review-pr skill: re
 > user had to ask "did you forget" and "why didn't you report").
 
 - Move the ticket per the team workflow (In Progress when the draft PR
-  opens, In Review after the merge; Acceptance only once the change is
+  opens, for an epic's slice the epic too, until its last slice merges:
+  resolve-by-criteria §3f; In Review after the merge; Acceptance only once the change is
   actually on testing.openelis-global.org —
   check the DockerHub `:develop` tag date / deploy run, not the run colour).
 - Comment: **3–6 short lines**, readable by the product owner — what changed

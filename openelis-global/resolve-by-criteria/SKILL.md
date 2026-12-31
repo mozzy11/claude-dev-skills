@@ -432,7 +432,10 @@ continue with the next issue.
    Formatting red on every PR; the eclipse-p2-mirror fallback went into
    #4800).
 3. The independent review round from `resolve-issue` §7 has happened on this
-   head sha (or on a sha differing only by the fixes it asked for), and
+   head sha (or on a sha differing only by the fixes it asked for), from a
+   bare prompt that limited none of its testing, with a live walk of every
+   UI change (a review saying it did not walk the screens does not count;
+   2026-12-31: #6010 and #6023 merged on such reviews), and
    every thread it opened is either fixed or answered, with only acted-on
    threads resolved. The branch requires conversation resolution, which
    `--admin` bypasses, so read `reviewThreads` and resolve every acted-on
@@ -525,7 +528,14 @@ gh pr merge <n> --repo DIGI-UW/OpenELIS-Global-2 --squash \
 > cleanup or the next issue, comment the merged PR and the issues it fixed,
 > then transition to **In Review**. Read the status back with
 > `getJiraIssue` after each. Do not start the next ticket until the
-> post-merge update is done.
+> post-merge update is done. An included epic worked in slices moves to
+> **In Progress** with its first slice's draft PR and stays there, with a
+> comment per merged slice, until its last slice merges; never "comment
+> only, the epic stays in Backlog" (2026-12-28, the user: "it was 7 since
+> like last thursday , how comes you close issues but am still still seing
+> 7 issues under backlog yet youre working", with 11 OGC-1506 slices
+> merged; OGC-1200, OGC-527 and OGC-1111 then got comment-only slices again
+> on 12-29 and 12-30).
 
 - `git fetch upstream && git reset --hard upstream/develop &&
   git push --force-with-lease origin develop`. PRs are squash-merged; no

@@ -1049,7 +1049,9 @@ Run these before reading logic:
     `require`, `URL` and `setTimeout` are undefined: a print clicked before
     such a line still happened (#4771); delay a route with
     `await page.waitForTimeout(300)` (#5109, 2026-11-17: a `setTimeout` delay
-    threw in the handler and the route outlived the call). Fetch PDFs with curl by version id instead.
+    threw in the handler and the route outlived the call); the
+    one-browser-call hook denies them outside `page.evaluate` since
+    2026-12-31. Fetch PDFs with curl by version id instead.
     Nothing survives between two calls (`globalThis` is fresh), so a race
     driven with a held `page.route` is held, checked and released in one
     call, ending with `unrouteAll`; a hold left open hangs that request for
@@ -1153,7 +1155,12 @@ Run these before reading logic:
   / walked / passed); any row or cell not exercised is named as
   unverified. If the stack cannot be brought up, say so explicitly and do
   not Approve. A required live test that was skipped, or a function that
-  failed live, rules out Approve.
+  failed live, rules out Approve. The prompt cannot waive the walk: "do not
+  swap the WAR" leaves the `pr<N>` webapp beside the shared stack; "do not
+  deploy" or "use the PR's screenshots and live notes" means Decision:
+  Comment with the walk named as unverified, never Approve on the author's
+  evidence (2026-12-30: #6005 and #6016 were approved with no browser call
+  after such prompts; #6010 and #6023 rightly stayed at Comment).
 - A PR last pushed days ago whose CI was re-run fails E2E with
   `container openelisglobal-webapp is unhealthy` on every shard: the re-run
   built its original merge ref, an old webapp against today's service
